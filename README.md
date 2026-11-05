@@ -93,17 +93,43 @@ This writes `data/trajectories/highd.csv`, never overwrites raw files, preserves
 
 The LSTM checkpoint and scaler are saved under `artifacts/trajectory/`. LSTM video inference requires both files and raises an actionable error when either is missing. Baseline and LSTM outputs use separate names: `*_tracking.json`/`*_tracked.mp4` versus `*_tracking_lstm.json`/`*_tracked_lstm.mp4`.
 
-Start the contract API with:
+Start the FastAPI backend and complete web dashboard first with:
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn src.api:app --reload
+.\.venv\Scripts\python.exe -m uvicorn src.api:app --host 127.0.0.1 --port 8000
 ```
+
+Keep that terminal running. Verify `http://127.0.0.1:8000/health` returns HTTP 200 before uploading. The dashboard uses the same origin and must not be opened through a separate Live Server or file URL. The upload limit is 2048 MB by default and can be changed with `ADAS_MAX_UPLOAD_MB`; uploads are streamed to disk rather than held in application memory. Both limits should be considered against available disk space.
+
+Then open `http://127.0.0.1:8000/`. The dashboard is server-rendered by FastAPI from `frontend/`; there is no separate frontend build step. Upload an MP4, AVI, MOV, or MKV file, preview it, select **Analyze Video**, and follow the genuine pipeline progress. The dashboard uses YOLO11n, Ultralytics ByteTrack, and the constant-velocity predictor. Frame skipping, source timestamps, processed-frame counts, detections, track IDs, predictions, annotated output, and JSON results are returned by the real backend.
+
+Dashboard processing is limited to a CPU-friendly 416-pixel detector input, every fifth source frame, and 300 processed frames. Full-resolution or full-frame-rate runs should use `src.main` directly. The dashboard can report a clearly labelled image-space prediction-proximity proxy when predicted centres of separate tracks approach within its configured pixel threshold. It is not an ego-path conflict, physical collision, calibrated risk, collision probability, or TTC. Without that proxy evidence, the result is explicitly insufficient; pixel-space measurements are never presented as metres. Lane, traffic-sign, and traffic-light outputs are also not invented when no corresponding trained detector or calibrated plugin is configured.
 
 Endpoints:
 
 - `GET /health`
 - `POST /tracking/frame`, accepting and returning `TrackingFrameOutput`
+- `POST /explanation/safety`, returning an evidence-grounded risk explanation
+
+### Evidence-grounded safety explanations
+
+Risk classification remains authoritative in `src/risk.py`. For each serialized observation, `src/safety_advice.py` selects a deterministic precautionary action from the assessment and track freshness, then `src/xai.py` creates the explanation from that same assessment, action, detections/tracks, and prediction records. The per-frame `risk_assessment.advice` object includes the assessment status/mode and level, actual risk factors, recommended action, reason, plain-language explanation, relevant object evidence (IDs, classes, boxes, and confidence), observed motion/history, predicted paths and horizon when present, source frame/timestamp, prediction availability and known insufficient-history cause, uncertainty, unavailable evidence, and deterministic generation method. `GET /api/jobs/{job_id}/results` and the JSON download route also backfill this structure for older result JSON that predates XAI fields; a missing prediction never suppresses a conservative explanation. The separate `SafetyExplanation` schema used by `POST /explanation/safety` contains metric-rule evidence and must only be supplied calibrated metric inputs; pixel-space pipeline values must not be passed to that endpoint as metres.
+
+Groq is the optional hosted language layer; it is never required to run the ADAS pipeline. Configure a key in the environment or a local ignored `.env` file based on `.env.example`:
+
+```powershell
+# Optional: set this only when enabling the hosted explanation layer.
+$env:GROQ_API_KEY = "<your-key>"
+$env:ADAS_LLM_TIMEOUT_SECONDS = "10"
+.\.venv\Scripts\python.exe -m pytest tests/test_safety_experiments.py -q
+```
+
+The default Groq model identifier is `openai/gpt-oss-20b`, configurable through `GROQ_MODEL`. Set `ADAS_LLM_DISABLED=true`, omit `GROQ_API_KEY`, or run without optional packages to use `deterministic_fallback`. Credentials and provider availability were not assumed: no real Groq key was used in automated tests. The official Groq Python SDK is installed from `requirements.txt`; `python-dotenv` loads only the local ignored `.env` file.
+
+The client sends only structured evidence, validates JSON against the schema, forbids risk-level changes, reason codes outside the deterministic assessment, unsupported evidence values, and invented claims, and falls back for malformed output, timeout, authentication errors, rate limits, or provider errors. The LLM does not classify risk or control the vehicle; output is decision support.
 
 ### Person 3 Integration Contract
 
-Person 3 consumes `TrackingFrameOutput` from `src.tracking.schemas`. Each frame contains `frame_id`, `timestamp`, `tracked_objects`, and `predictions`. Each tracked object includes persistent `track_id`, class, bounding box, center, image-space velocity in pixels/second, speed, lifecycle `status` (`active` or `occluded`), and `missed_frames`. Each prediction contains the same `track_id`, `horizon_seconds`, and future `(x, y)` image coordinates. Physical speed, collision risk, uncertainty, and safety recommendations are intentionally outside this module.
+Person 3 consumes `TrackingFrameOutput` from `src.tracking.schemas`; it does not need YOLO or ByteTrack internals. Each tracked object exposes `track_id`, `class`, current `timestamp`, `bbox`, `center`, image-space `velocity` (pixels/second), `speed`, image-space `acceleration`, lifecycle `status`, and `trajectory_history`. History entries are actual observed measurements with source timestamp, frame ID, position, velocity, speed, acceleration, and status; no point is appended during an occlusion. `predicted_trajectory` contains future `x`, `y`, and absolute timestamp values when prediction is available. Frame-level `predictions` remains available with the track ID and prediction horizon.
+
+The baseline and LSTM evaluation helper compares both predictors on the same held-out windows and reports ADE, FDE, prediction horizon, and measured average inference time in dataset coordinate units. Training summaries use the best validation checkpoint and report baseline/LSTM metrics only after a real dataset run. No HighD data or trained trajectory checkpoint is included in this workspace. Physical speed, collision risk, TTC/MTTC, risk decisions, uncertainty, and safety recommendations are intentionally outside this module.

@@ -1,0 +1,409 @@
+An Integrated ADAS Framework for Dynamic
+Collision-Risk Assessment and Explainable Safety
+Advice
+TeamMates
+Department of Computer Science and Engineering
+KLH University, Bachupally, India
+Email: rishisricharan@example.com
+Abstract—Advanced Driver Assistance Systems (ADAS) rely
+on computer vision and machine learning for environmental
+perception. However, perception alone is insufficient for ensur-
+ing vehicle safety in dynamic traffic environments. This paper
+presents an integrated ADAS framework combining environ-
+mental perception, interaction-aware trajectory prediction, multi-
+factor dynamic collision-risk assessment, and explainable safety
+advice. Using YOLO11n for object detection and ByteTrack for
+multi-object tracking, the system evaluates dynamic collision risk
+using a hybrid model incorporating Time-to-Collision (TTC),
+relative speed, braking behavior, and trajectory conflicts. An
+explainability engine translates complex risk factors into human-
+understandable safety advice. The framework is evaluated across
+the India Driving Dataset (IDD), CULane, KITTI, and simulated
+high-risk scenarios.
+Index Terms—ADAS, Autonomous Driving, Collision-Risk
+Assessment, Explainable AI (XAI), Trajectory Prediction,
+YOLO11n, ByteTrack, Multi-Task Perception.
+I. INTRODUCTION
+Advanced Driving Assistance Systems (ADAS) depend
+heavily on AI and computer vision to read the environment,
+spot upcoming hazards, and navigate safely. A single multi-
+task framework like YOLOP [4] shows how effective this can
+be by simultaneously handling object detection, drivable-area
+segmentation, and line detection. Yet, clear vision is just the
+beginning in this system. For an autonomous vehicle to truly
+reach its maximum potential, it needs to evaluate real-time
+hazards and predict the neighboring vehicle’s next move in
+fast-changing traffic.
+Calculating collision risk is essential to keep these systems
+safe and sound. For instance, research on rear-end collisions
+in mixed traffic shows that tracking distance, speed, and subtle
+driver interactions is essential for accurately spotting danger
+[1]. Making matters tougher, real-world sensor glitches can
+throw off trajectory predictions and disrupt critical safety de-
+cisions [3]—meaning safety models must remain dependable
+even when environmental data is messy or incomplete.
+Finally, the safety decisions taken by the AI shouldn’t feel
+like a black box. Drivers need to understand why the system
+acted in a particular way. Recent breakthroughs use Shapley-
+value counterfactuals (SVCE) to make AI decisions more
+explainable [2], while others leverage large language models
+to enable natural, conversational interactions between vehicles
+and passengers [5]. Building on these ideas, our approach
+brings together environmental perception, interaction-aware
+trajectory prediction, dynamic collision-risk assessment, and
+explainable safety advice. By combining these capabilities, the
+system can make sense of complex driving scenarios, catch
+potential hazards early, gauge how serious they are, and offer
+clear, actionable recommendations to the driver.
+II. LITERATUREREVIEW
+Recent research in autonomous driving has increasingly
+focused on improving perception, prediction, safety assess-
+ment, and human interpretability. Wu et al. [4] proposed
+YOLOP, a multi-task perception framework that jointly per-
+forms object detection, drivable-area segmentation, and lane
+detection. By integrating multiple perception tasks within
+a unified architecture, the approach provides comprehensive
+scene understanding while supporting real-time autonomous-
+driving applications.
+Beyond scene perception, collision-risk estimation is es-
+sential for evaluating the safety of dynamic traffic situations.
+Ashraf and Dey [1] investigated rear-end collision estimation
+under mixed-traffic conditions using real-world perception
+data, demonstrating the importance of factors such as relative
+distance, vehicle speed, and traffic interactions in assessing
+collision risk. However, the reliability of such assessments can
+be affected by imperfect or missing sensory information. Li et
+al. [3] addressed this challenge by studying interaction-based
+vehicle trajectory prediction under sensing failures, highlight-
+ing the need for robust prediction mechanisms capable of
+handling uncertainty in real-world driving environments.
+Another important aspect of autonomous-driving safety is
+the interpretability of AI-based decisions. Li et al. [2] intro-
+duced SVCE, which uses Shapley values and counterfactual
+explanations to identify influential features and improve the
+interpretability of machine-learning decisions in autonomous
+driving. Similarly, Cui et al. [5] explored LLM-based human-
+like interaction throughDrive as You Speak, demonstrating
+the potential of natural-language communication for improving
+interaction between humans and autonomous vehicles.
+Overall, existing studies provide strong foundations for in-
+dividual aspects of autonomous driving, including perception,
+trajectory prediction, collision-risk estimation, explainability,
+and human–vehicle interaction. However, there remains a need
+for an integrated safety-oriented framework that connects these
+components to assess dynamic driving risks and translate them
+into clear, actionable safety advice. Our work addresses this
+gap by combining environmental perception, interaction-aware
+trajectory prediction, dynamic collision-risk assessment, and
+explainable safety advice within a unified framework.
+III. METHODOLOGY
+The proposed system is designed as an integrated
+ADAS framework that combines environmental perception,
+interaction-aware trajectory prediction, dynamic collision-
+risk assessment, and explainable safety advice. The overall
+methodology follows a sequential yet interconnected pipeline
+in which information obtained from the driving environment
+is processed to understand the current traffic situation, predict
+the behavior of surrounding road users, estimate the associ-
+ated collision risk, and communicate an interpretable safety
+recommendation to the driver.
+A. System Overview
+The proposed ADAS framework receives visual and contex-
+tual information from the vehicle’s surrounding environment
+as input. The perception module processes sensor and camera
+information to identify road entities. Detected objects are mon-
+itored continuously to obtain spatial and temporal information
+used by the trajectory prediction module.
+The predicted trajectories, relative positions, velocities, dis-
+tances, and braking behaviors are provided to the dynamic
+collision-risk assessment module. The module categorizes
+risk levels intoSafe,Caution, andDanger. Finally, the ex-
+plainability module interprets contributing factors to generate
+actionable advice.
+The processing pipeline is represented as:
+Environment→Perception→Tracking & Analysis
+→Trajectory Prediction→Risk Assessment
+→Explainable Advice→Driver
+(1)
+B. Environmental Perception
+A multi-task perception approach inspired by YOLOP [4]
+is utilized to detect objects, lanes, and drivable areas. The
+perception output at time steptis expressed as:
+Pt ={O t, Lt, Dt}(2)
+whereO t represents detected objects,L t denotes lane bound-
+aries, andD t represents drivable areas at timet.
+C. Interaction-Aware Trajectory Prediction
+For vehiclei, its observed trajectory overntime steps is
+defined as:
+Ti ={(x t, yt, vt, at)}nt=1 (3)
+wherex t, yt denote positions,v t is velocity, anda t is accel-
+eration/deceleration.
+D. Dynamic Collision-Risk Assessment
+Time-to-Collision (TTC) is calculated using relative dis-
+tancedand closing velocityv rel:
+T T C= dvrel (4)
+The combined risk score classificationR t is expressed as:
+Rt =f(d t, vt, vrel,t, at, T T Ct, ˆTt)(5)
+where ˆTt represents predicted trajectory information. Risk lev-
+els are mapped to three categories:Safe,Caution, orDanger.
+E. Explainable Safety Advice
+The explainability engine evaluates dominant contributors
+to risk and generates structured, human-readable safety advice
+following the format:
+Risk Level→Risk Factors→Explanation→Action
+For example:
+“DANGER: The vehicle ahead is braking rapidly
+and distance is decreasing. Slow down to maintain
+a safe distance.”
+F . Integrated Decision Pipeline
+The end-to-end decision pipeline operates as follows:
+Perception→Tracking→Trajectory Prediction
+→Risk Assessment→Explanation→Safety Advice (6)
+IV. IMPLEMENTATION ANDEXPERIMENTALSETUP
+The framework is implemented as a modular Python-based
+pipeline integrating deep learning perception, tracking, risk
+evaluation, and natural language explanation generation.
+A. Dataset Selection and Preparation
+•India Driving Dataset (IDD): Primary road-scene
+dataset for unorganized traffic conditions.
+•CULane: Evaluation of lane detection models.
+•KITTI: Independent validation for 3D object detection.
+•Synthetic Scenarios: Simulation of edge-case collision
+trajectory scenarios.
+B. Environmental Perception & Multi-Object Tracking
+YOLO11n is deployed for real-time object detection, inte-
+grated alongside ByteTrack for frame-to-frame tracking. The
+tracking pipeline is defined as:
+Dt →T t →H t (7)
+whereD t represents raw detections,T t represents tracked ob-
+jects, andH t represents accumulated temporal motion history.
+C. Development Environment
+The system components and development stack are summa-
+rized in Table I.
+TABLE I
+IMPLEMENTATIONCOMPONENTSSTACK
+Component Technology / Approach Purpose
+Primary Dataset IDD Indian road perception
+Lane Dataset CULane Lane boundary evaluation
+Validation KITTI Independent validation
+Testing Synthetic Scenarios Collision-risk testing
+Object Detection YOLO11n Real-time detection
+Object Tracking ByteTrack Multi-object tracking
+Prediction Kinematic / Motion-based Position estimation
+Advanced Models LSTM / Transformer Temporal extension
+Risk Metric TTC Primary risk indicator
+Risk Model Hybrid Rule + Math Multi-factor assessment
+Risk Categories SAFE / CAUTION / DANGER Risk classification
+Explainability Rule-based Engine Feature attribution
+Safety Advice Context-aware NLG Driver recommendations
+Computer Vision OpenCV Frame processing
+Numerical NumPy Vector operations
+Deep Learning PyTorch Model inference
+Testing Framework pytest Software validation
+Environment Python 3.11, VS Code Core implementation
+Version Control Git, GitHub Code management
+D. Overall Experimental Procedure
+Input camera streams are processed through YOLO11n
+and ByteTrack to generate motion historiesH t. Kinematic
+motion equations estimate candidate trajectory paths, pass-
+ing inputs into the multi-factor risk model to outputR t ∈
+{SAFE,CAUTION,DANGER}. If risk thresholds are ex-
+ceeded, the rule engine formulates driver safety advisories.
+V. RESULTS ANDDISCUSSION
+The proposed ADAS framework is evaluated as a com-
+bination of perception, object tracking, trajectory prediction,
+dynamic collision-risk assessment, and explainable safety ad-
+vice. The evaluation is designed to determine whether the
+individual modules can operate together to identify surround-
+ing road users, monitor their movement, estimate potential
+future conflicts, assess the severity of driving situations, and
+provide understandable safety recommendations. Both real-
+world driving datasets and controlled synthetic scenarios are
+considered during the evaluation.
+Since the proposed framework consists of multiple inter-
+connected modules, the performance evaluation is divided
+into module-level and system-level analysis. The percep-
+tion and tracking components are evaluated using quanti-
+tative computer-vision metrics, while trajectory prediction
+and collision-risk assessment are evaluated using motion and
+safety-related metrics. The explainability component is pri-
+marily evaluated through the correctness, consistency, and
+usefulness of the generated safety advice.
+A. Environmental Perception Results
+The environmental perception module uses YOLO11n to de-
+tect relevant road objects from input driving scenes. Bounding-
+box coordinates, object classes, and confidence scores are
+extracted from each frame and passed to the tracking com-
+ponent. Precision, recall, mean Average Precision (mAP), and
+inference speed are evaluated across the IDD and KITTI
+datasets, as summarized in Table II.
+TABLE II
+ENVIRONMENTALPERCEPTIONPERFORMANCE
+Metric IDD KITTI
+Precision [Insert value] [Insert value]
+Recall [Insert value] [Insert value]
+mAP@50 [Insert value] [Insert value]
+mAP@50–95 [Insert value] [Insert value]
+Inference Speed (FPS) [Insert value] [Insert value]
+The perception results demonstrate YOLO11n’s real-time
+accuracy for downstream stages. Differences between IDD and
+KITTI performance stem from varying traffic compositions,
+road structures, and environmental conditions.
+B. Object Tracking Results
+ByteTrack associates detected objects across consecutive
+frames to maintain temporal continuity. Metrics such as Multi-
+Object Tracking Accuracy (MOTA), IDF1, identity switches,
+tracking FPS, and average track duration are used for quanti-
+tative evaluation, as shown in Table III.
+TABLE III
+MULTI-OBJECTTRACKINGPERFORMANCE
+Metric Result
+MOTA [Insert value]
+IDF1 [Insert value]
+Identity Switches [Insert value]
+Tracking FPS [Insert value]
+Average Track Duration [Insert value]
+Continuous tracking enables the system to calculate relative
+speed changes and distances, forming the input sequence
+required for trajectory prediction.
+C. Trajectory Prediction Results
+The trajectory-prediction component uses historical motion
+parameters to estimate future positions over a specific predic-
+tion horizon. Standard metrics including Average Displace-
+ment Error (ADE) and Final Displacement Error (FDE) are
+reported in Table IV.
+TABLE IV
+TRAJECTORYPREDICTIONPERFORMANCE
+Metric Result
+Prediction Horizon [Insert value] s
+mADE [Insert value] m
+mFDE [Insert value] m
+Average Prediction Time [Insert value] ms
+While kinematic models work well in stable following
+scenarios, prediction uncertainties in sudden maneuvers are
+passed to the collision-risk module to adjust risk indicator
+weights accordingly.
+D. Dynamic Collision-Risk Assessment Results
+Controlled synthetic scenarios enable systematic variation
+of risk parameters to test system responsiveness. Table V
+illustrates scenario-level evaluations, and Table VI presents
+overall classification metrics.
+TABLE V
+COLLISION-RISKSCENARIOEVALUATION
+Scenario Relative
+Dist.
+Relative
+Vel.
+Braking TTC Risk
+Class
+Normal follow-
+ing
+High Low No High SAFE
+Moderate clos-
+ing
+Medium Moderate No Medium CAUTION
+Vehicle decel-
+erating
+Med/Low High Yes Low DANGER
+Imminent colli-
+sion
+Very Low Very High Yes Very
+Low
+DANGER
+Trajectory con-
+flict
+[Value] [Value] [Condition] [Value] [Class]
+TABLE VI
+COLLISION-RISKCLASSIFICATIONPERFORMANCE
+Metric Result
+Accuracy [Insert value]
+Precision [Insert value]
+Recall [Insert value]
+F1-score [Insert value]
+False Alarm Rate [Insert value]
+Average Risk-Assessment Time [Insert value] ms
+Temporal smoothing is applied to prevent erratic state
+switches betweenSafe,Caution, andDangerdue to minor
+sensor fluctuations.
+E. Explainable Safety Advice Results
+The rule-based explainability engine maps risk conditions
+to actionable driver feedback. Table VII details scenario eval-
+uations assessing the consistency of generated advice against
+dominant risk factors.
+TABLE VII
+EXPLAINABLESAFETYADVICEEVALUATION
+Scenario Risk Dominant Fac-
+tor
+Generated Ad-
+vice
+Consistent
+Normal follow-
+ing
+SAFE Stable distance Maintain driv-
+ing
+Yes/No
+Closing vehicle CAUTION Inc. relative
+speed
+Maintain
+distance
+Yes/No
+Hard braking DANGER High decelera-
+tion
+Slow down im-
+mediately
+Yes/No
+Trajectory con-
+flict
+DANGER Path conflict Prepare to stop Yes/No
+F . Integrated System Performance
+End-to-end processing latencies across all modular compo-
+nents are evaluated to verify real-time viability, as detailed in
+Table VIII.
+TABLE VIII
+END-TO-ENDSYSTEMPERFORMANCE
+Component Average Processing Time
+YOLO11n Detection [Insert value] ms
+ByteTrack [Insert value] ms
+Trajectory Prediction [Insert value] ms
+Risk Assessment [Insert value] ms
+Explanation Generation [Insert value] ms
+Total Processing Time [Insert value] ms
+Overall FPS [Insert value]
+G. Robustness Under Incomplete or Uncertain Observations
+To simulate real-world sensor dropouts, missing observa-
+tions were introduced systematically. Table IX outlines pre-
+diction errors and risk stability under varying availability.
+TABLE IX
+ROBUSTNESSUNDERSENSINGFAILURES
+Condition Detection Avail. Pred. Error Stability
+Complete observation 100% [Value] [Value]
+Minor missing obs. [Value]% [Value] [Value]
+Moderate missing obs. [Value]% [Value] [Value]
+Severe missing obs. [Value]% [Value] [Value]
+H. Discussion
+The results confirm that connecting perception, tracking,
+prediction, risk assessment, and explainability into a single
+pipeline yields a more context-aware safety system than re-
+lying on proximity alone. While modularity allows future
+upgrades (e.g., swapping YOLO11n or extending kinematic
+models with LSTMs/Transformers), end-to-end evaluation re-
+mains essential to prevent error propagation across modules.
+REFERENCES
+[1] M. T. Ashraf and K. Dey, “Rear-end collision estimation for autonomous
+vehicles under mixed traffic scenarios using real-world perception data,”
+Accident Analysis & Prevention, vol. 174, p. 106765, 2022.
+[2] M. Li, H. Sun, Y . Huang, and H. Chen, “SVCE: Shapley Value Guided
+Counterfactual Explanation for Machine Learning-Based Autonomous
+Driving,”IEEE Transactions on Intelligent V ehicles, vol. 8, no. 4, pp.
+2910–2921, 2023.
+[3] Y . Li, Y . Jiang, Z. Xiong, and X. Wu, “Improving Interaction-Based
+Vehicle Trajectory Prediction via Handling Sensing Failures,”IEEE
+Transactions on Intelligent Transportation Systems, 2024.
+[4] D. Wu, M.-W. Liao, W.-T. Zhang, X.-G. Wang, X. Bai, W.-Q. Cheng,
+and L.-Y . Liu, “YOLOP: You Only Look Once for Panoptic Driving
+Perception,”Machine Intelligence Research, vol. 19, no. 6, pp. 550–
+562, 2022.
+[5] C. Cui, Y . Ma, X. Cao, W. Ye, Y . Zhou, K. Liang, J. Chen, L. Li, and
+Z. Wang, “Drive as You Speak: Enabling Human-Like Interaction with
+LLMs in Autonomous Driving,”IEEE Access, vol. 12, pp. 42100–42112,
+2024.

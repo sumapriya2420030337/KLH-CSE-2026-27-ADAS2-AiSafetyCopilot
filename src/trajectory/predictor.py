@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from src.tracking.object_state import ObjectState
-from src.tracking.schemas import TrajectoryPrediction
+from src.tracking.schemas import PredictedTrajectoryPoint, TrajectoryPrediction
 
 from .lstm_model import TrajectoryLSTM
 from .preprocessing import FeatureNormalizer
@@ -87,10 +87,24 @@ class TrajectoryPredictor:
                 positions = positions * torch.from_numpy(self.normalizer.scale[:2]).to(
                     self.device
                 ) + torch.from_numpy(self.normalizer.mean[:2]).to(self.device)
+        predicted_positions = [
+            (float(position[0]), float(position[1])) for position in positions.cpu()
+        ]
+        predicted_trajectory = [
+            PredictedTrajectoryPoint(
+                timestamp=state.last_seen_timestamp + (index + 1) / self.fps,
+                x=position[0],
+                y=position[1],
+            )
+            for index, position in enumerate(predicted_positions)
+        ]
         return TrajectoryPrediction(
             track_id=state.track_id,
             horizon_seconds=self.prediction_steps / self.fps,
-            predicted_positions=[
-                (float(position[0]), float(position[1])) for position in positions.cpu()
-            ],
+            predicted_positions=predicted_positions,
+            predicted_trajectory=predicted_trajectory,
+            method="constant_velocity" if self.mode == "baseline" else "lstm",
+            coordinate_units="pixels",
+            observation_frame_id=state.last_seen_frame,
+            observation_timestamp=state.last_seen_timestamp,
         )

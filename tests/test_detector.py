@@ -83,6 +83,12 @@ def test_detector_uses_persistent_ultralytics_bytetrack(monkeypatch):
     output = detector.track_structured(np.zeros((100, 100, 3), dtype=np.uint8), 5, 0.5)
 
     assert output[0].tracker_id == 7
+    assert output[0].class_id == 2
+    assert output[0].class_name == "car"
+    assert output[0].confidence == 0.9
+    assert output[0].bbox == (10.0, 20.0, 100.0, 120.0)
+    assert output[0].frame_id == 5
+    assert output[0].timestamp == 0.5
     assert detector.model.track_kwargs["persist"] is True
     assert detector.model.track_kwargs["conf"] == 0.1
     assert detector.model.track_kwargs["tracker"] == "bytetrack.yaml"

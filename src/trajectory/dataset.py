@@ -86,6 +86,8 @@ class TrajectoryDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
             values = np.asarray(trajectory, dtype=np.float32)
             if values.ndim != 2 or values.shape[1] < 4:
                 raise ValueError("each trajectory must have shape [timesteps, 4]")
+            if not np.isfinite(values).all():
+                raise ValueError("trajectory features must contain only finite values")
             if normalizer is not None:
                 values = normalizer.transform(values)
             for end in range(sequence_length, len(values) - prediction_steps + 1):

@@ -12,7 +12,8 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 
-from .dataset import TrajectoryDataset, group_by_track, load_observations
+from .dataset import TrajectoryDataset, TrajectoryObservation, load_observations
+from .evaluation import evaluate_predictors
 from .lstm_model import TrajectoryLSTM
 from .metrics import displacement_errors
 from .preprocessing import FeatureNormalizer
@@ -34,22 +35,38 @@ class TrainingConfig:
     seed: int = 42
 
 
-def _arrays(observations: list) -> list[tuple[str, np.ndarray]]:
-    trajectories = []
-    for values in group_by_track(observations).values():
-        trajectories.append(
-            (
-                values[0].source_id,
-                np.asarray(
-                    [
-                        [item.center_x, item.center_y, item.velocity_x, item.velocity_y]
-                        for item in values
-                    ],
-                    dtype=np.float32,
-                ),
-            )
+def _arrays(observations: list, sampling_rate: float) -> list[tuple[str, np.ndarray]]:
+    grouped: dict[tuple[str, int], list] = {}
+    for observation in observations:
+        grouped.setdefault((observation.source_id, observation.track_id), []).append(
+            observation
         )
+    trajectories: list[tuple[str, np.ndarray]] = []
+    max_gap = 1.5 / sampling_rate
+    for (source_id, _), values in grouped.items():
+        values.sort(key=lambda item: (item.timestamp, item.frame_id))
+        segment: list[TrajectoryObservation] = []
+        for observation in values:
+            if segment and (
+                observation.timestamp <= segment[-1].timestamp
+                or observation.timestamp - segment[-1].timestamp > max_gap
+            ):
+                trajectories.append((source_id, _trajectory_values(segment)))
+                segment = []
+            segment.append(observation)
+        if segment:
+            trajectories.append((source_id, _trajectory_values(segment)))
     return trajectories
+
+
+def _trajectory_values(observations: list[TrajectoryObservation]) -> np.ndarray:
+    return np.asarray(
+        [
+            [item.center_x, item.center_y, item.velocity_x, item.velocity_y]
+            for item in observations
+        ],
+        dtype=np.float32,
+    )
 
 
 def _split_tracks(
@@ -87,7 +104,10 @@ def _split_tracks(
 
 
 def _evaluate(
-    model: TrajectoryLSTM, dataset: Dataset, prediction_steps: int
+    model: TrajectoryLSTM,
+    dataset: Dataset,
+    prediction_steps: int,
+    normalizer: FeatureNormalizer | None = None,
 ) -> tuple[float, float, float]:
     if len(cast(Sized, dataset)) == 0:
         return float("nan"), float("nan"), float("nan")
@@ -101,6 +121,11 @@ def _evaluate(
         for inputs, targets in loader:
             predictions = model(inputs, prediction_steps)
             losses.append(float(loss_function(predictions, targets).item()))
+            if normalizer is not None:
+                mean = torch.as_tensor(normalizer.mean[:2], dtype=torch.float32)
+                scale = torch.as_tensor(normalizer.scale[:2], dtype=torch.float32)
+                predictions = predictions * scale + mean
+                targets = targets * scale + mean
             ade, fde = displacement_errors(predictions, targets)
             ade_values.append(ade)
             fde_values.append(fde)
@@ -113,10 +138,10 @@ def _evaluate(
 
 def train_from_file(
     dataset_path: Path, output_dir: Path, config: TrainingConfig
-) -> dict[str, float | int | str]:
+) -> dict[str, object]:
     torch.manual_seed(config.seed)
     observations = load_observations(dataset_path)
-    trajectories = _arrays(observations)
+    trajectories = _arrays(observations, config.sampling_rate)
     train_trajectories, validation_trajectories, test_trajectories = _split_tracks(
         trajectories, config.seed
     )
@@ -136,6 +161,10 @@ def train_from_file(
     if len(train_set) == 0:
         raise ValueError(
             "training trajectories do not contain a complete input/target window"
+        )
+    if len(validation_set) == 0 or len(test_set) == 0:
+        raise ValueError(
+            "validation and test recordings must each contain a complete trajectory window"
         )
     model = TrajectoryLSTM(
         input_size=4,
@@ -158,7 +187,7 @@ def train_from_file(
             loss.backward()
             optimizer.step()
         validation_loss, _, _ = _evaluate(
-            model, validation_set, config.prediction_steps
+            model, validation_set, config.prediction_steps, normalizer
         )
         if validation_loss < best_validation:
             best_validation = validation_loss
@@ -180,16 +209,35 @@ def train_from_file(
         mean=normalizer.mean,
         scale=normalizer.scale,
     )
-    test_loss, test_ade, test_fde = _evaluate(model, test_set, config.prediction_steps)
-    summary: dict[str, float | int | str] = {
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    model.load_state_dict(checkpoint["state_dict"])
+    test_loss, _, _ = _evaluate(model, test_set, config.prediction_steps, normalizer)
+    test_metrics = evaluate_predictors(
+        model,
+        test_set,
+        config.prediction_steps,
+        config.sampling_rate,
+        normalizer,
+    )
+    summary: dict[str, object] = {
         "dataset": str(dataset_path),
         "train_sequences": len(train_set),
         "validation_sequences": len(validation_set),
         "test_sequences": len(test_set),
         "best_validation_loss": best_validation,
         "test_loss": test_loss,
-        "test_ade_normalized": test_ade,
-        "test_fde_normalized": test_fde,
+        "prediction_horizon_seconds": test_metrics["prediction_horizon_seconds"],
+        "baseline_ade": test_metrics["baseline"]["ade"],
+        "baseline_fde": test_metrics["baseline"]["fde"],
+        "baseline_average_prediction_time_ms": test_metrics["baseline"][
+            "average_prediction_time_ms"
+        ],
+        "lstm_ade": test_metrics["lstm"]["ade"],
+        "lstm_fde": test_metrics["lstm"]["fde"],
+        "lstm_average_prediction_time_ms": test_metrics["lstm"][
+            "average_prediction_time_ms"
+        ],
+        "metric_coordinate_units": "dataset coordinates",
         "checkpoint": str(checkpoint_path),
         "scaler": str(output_dir / "trajectory_lstm.scaler.npz"),
     }
