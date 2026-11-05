@@ -49,6 +49,11 @@ logs/
 *.mp3
 *.json
 
+# Checked-in reproducibility outputs for the required evaluation basis
+!result/experimental_2026-10-28/manual_subset/perception_results.json
+!result/experimental_2026-10-28/manual_subset/tracking_results.json
+!result/experimental_2026-10-28/synthetic/evaluation.json
+
 # OS
 .DS_Store
 Thumbs.db

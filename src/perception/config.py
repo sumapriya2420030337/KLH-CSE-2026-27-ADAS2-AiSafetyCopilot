@@ -24,6 +24,8 @@ class PerceptionConfig:
             "motorcycle",
             "bus",
             "truck",
+            "traffic light",
+            "stop sign",
         )
     )
 

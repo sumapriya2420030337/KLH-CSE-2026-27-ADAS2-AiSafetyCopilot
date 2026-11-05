@@ -19,7 +19,7 @@ from .config import load_settings
 from .perception.config import PerceptionConfig
 from .perception.detector import YoloDetector
 from .pipeline import run_video
-from .risk import assess_image_space_prediction_conflict, assess_risk
+from .risk import assess_frame_risk, assess_risk
 from .safety_advice import generate_dashboard_advice
 from .tracking.schemas import TrackingFrameOutput, TrajectoryPrediction
 from .xai import generate_explanation
@@ -64,8 +64,11 @@ def _enrich_missing_frame_xai(
             if isinstance(existing_assessment, dict)
             else None
         )
-        if isinstance(existing_advice, dict) and required_advice_fields.issubset(
-            existing_advice
+        if (
+            isinstance(existing_advice, dict)
+            and required_advice_fields.issubset(existing_advice)
+            and isinstance(existing_assessment, dict)
+            and existing_assessment.get("mode") == "image_space_ego_corridor_proxy"
         ):
             continue
 
@@ -79,21 +82,29 @@ def _enrich_missing_frame_xai(
             raise TypeError("Result frame tracks and predictions must be arrays")
         if not all(isinstance(obj, dict) for obj in raw_objects):
             raise TypeError("Result frame contains an invalid tracked-object record")
-        predictions = [
-            TrajectoryPrediction.model_validate(prediction)
+        prediction_records = [
+            TrajectoryPrediction.model_validate(prediction).model_dump(by_alias=True)
             for prediction in raw_predictions
         ]
         if width > 0 and height > 0:
-            assessment = assess_image_space_prediction_conflict(
-                width, height, predictions
+            assessment = assess_frame_risk(
+                width,
+                height,
+                raw_objects,
+                prediction_records,
+                source_timestamp=float(timestamp),
             )
         else:
             assessment = {
                 "available": False,
+                "status": "unavailable",
                 "mode": "unavailable",
                 "risk_level": None,
                 "units": None,
+                "physical_risk_available": False,
                 "factors": [],
+                "hazards": [],
+                "evaluated_objects": [],
                 "conflicts": [],
                 "uncertainty": [
                     "Source video dimensions are unavailable; image-space assessment was skipped."
@@ -104,7 +115,7 @@ def _enrich_missing_frame_xai(
             frame_id=frame_id,
             source_timestamp=float(timestamp),
             tracked_objects=tuple(raw_objects),
-            predictions=tuple(raw_predictions),
+            predictions=tuple(prediction_records),
             minimum_prediction_history=minimum_prediction_history,
         )
         assessment["advice"] = advice
@@ -139,9 +150,11 @@ def capabilities() -> dict[str, Any]:
     return {
         "perception": {
             "vehicles_pedestrians": True,
+            "traffic_lights": True,
+            "traffic_signs": True,
+            "traffic_sign_classes": ["stop sign"],
             "lanes": False,
-            "traffic_signs": False,
-            "traffic_lights": False,
+            "drivable_area": False,
         },
         "tracking_prediction": {
             "bytetrack": True,
@@ -151,6 +164,8 @@ def capabilities() -> dict[str, Any]:
         "risk_xai": {
             "synthetic_world_coordinate_risk": True,
             "real_video_risk": False,
+            "image_space_visual_hazard_proxy": True,
+            "calibrated_physical_risk": False,
             "deterministic_xai": True,
             "optional_groq": True,
         },
@@ -261,19 +276,23 @@ def _process_job(job_id: str) -> None:
         )
         enriched_outputs: list[TrackingFrameOutput] = []
         for frame in outputs:
-            assessment = assess_image_space_prediction_conflict(
-                width, height, frame.predictions
-            )
             objects = [obj.model_dump(by_alias=True) for obj in frame.tracked_objects]
+            prediction_records = [
+                prediction.model_dump(by_alias=True) for prediction in frame.predictions
+            ]
+            assessment = assess_frame_risk(
+                width,
+                height,
+                objects,
+                prediction_records,
+                source_timestamp=frame.timestamp,
+            )
             advice = generate_dashboard_advice(
                 assessment,
                 frame_id=frame.frame_id,
                 source_timestamp=frame.timestamp,
                 tracked_objects=tuple(objects),
-                predictions=tuple(
-                    prediction.model_dump(by_alias=True)
-                    for prediction in frame.predictions
-                ),
+                predictions=tuple(prediction_records),
                 minimum_prediction_history=settings.prediction.sequence_length,
             )
             assessment["advice"] = advice
@@ -292,12 +311,42 @@ def _process_job(job_id: str) -> None:
             {obj.track_id for frame in outputs for obj in frame.tracked_objects}
         )
         predictions = sum(len(frame.predictions) for frame in outputs)
-        prediction_records = [
-            prediction for frame in outputs for prediction in frame.predictions
+        frame_assessments = [
+            frame.risk_assessment
+            for frame in enriched_outputs
+            if frame.risk_assessment is not None
+            and frame.risk_assessment.get("available") is True
         ]
-        risk_assessment = assess_image_space_prediction_conflict(
-            width, height, prediction_records
+        risk_levels = [
+            str(assessment["risk_level"])
+            for assessment in frame_assessments
+            if assessment.get("risk_level") in {"SAFE", "CAUTION", "DANGER"}
+        ]
+        risk_rank = {"SAFE": 0, "CAUTION": 1, "DANGER": 2}
+        aggregate_risk_level = (
+            max(risk_levels, key=risk_rank.__getitem__) if risk_levels else None
         )
+        risk_uncertainty = [
+            "Job-level classification reports the highest observed frame-level image-space proxy; it is not a continuous physical risk estimate.",
+            "Camera calibration, lane boundaries, physical distance, relative speed, and TTC are unavailable.",
+        ]
+        if not frame_assessments:
+            risk_uncertainty.append(
+                "No frame contained a current active vehicle or pedestrian track to assess."
+            )
+        risk_assessment = {
+            "available": bool(frame_assessments),
+            "status": "evaluated_visual_proxy" if frame_assessments else "unavailable",
+            "mode": "image_space_ego_corridor_proxy",
+            "risk_level": aggregate_risk_level,
+            "physical_risk_available": False,
+            "assessed_frame_count": len(frame_assessments),
+            "warning_frame_count": sum(
+                assessment.get("risk_level") in {"CAUTION", "DANGER"}
+                for assessment in frame_assessments
+            ),
+            "uncertainty": risk_uncertainty,
+        }
         _update_job(
             job_id,
             status="complete",
@@ -317,9 +366,11 @@ def _process_job(job_id: str) -> None:
             risk_available=risk_assessment["available"],
             risk_assessment=risk_assessment,
             risk_status=(
-                "Image-space trajectory-conflict proxy detected."
+                f"Image-space corridor proxy: {aggregate_risk_level}; "
+                f"visual warning in {risk_assessment['warning_frame_count']} frame(s). "
+                "Not a calibrated physical risk or TTC estimate."
                 if risk_assessment["available"]
-                else "Unavailable: no calibrated real-world distance, closing speed, TTC, or confirmed image-space trajectory conflict was available."
+                else "Unavailable: no current active vehicle or pedestrian tracks were available."
             ),
         )
     except Exception as exc:  # noqa: BLE001 - job API must persist readable failures

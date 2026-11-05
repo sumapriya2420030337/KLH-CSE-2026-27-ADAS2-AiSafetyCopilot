@@ -67,7 +67,7 @@ async function loadResults(job){
   renderObjectives(job);renderTimeline();$('jobBadge').textContent='Complete';$('jobBadge').className='badge complete';
 }
 function renderObjectives(job){
-  const items=[['1 · Environmental perception',`${job.detection_count} real YOLO11n detection records; lane/sign/light plugins are not configured`],['2 · Tracking & prediction',`${job.track_count} ByteTrack IDs; ${job.prediction_count} constant-velocity prediction frames`],['3 · Collision risk',job.risk_status],['4 · Explainable safety advice','Deterministic fallback is available when calibrated risk evidence exists; Groq is optional']];
+  const items=[['1 · Environmental perception',`${job.detection_count} YOLO11 COCO detection records (road users, stop signs, traffic lights); lane and drivable-area models unavailable`],['2 · Tracking & prediction',`${job.track_count} ByteTrack IDs; ${job.prediction_count} constant-velocity prediction frames`],['3 · Collision risk',job.risk_status],['4 · Explainable safety advice','Deterministic evidence-grounded explanations; Groq is optional']];
   $('objectiveStatus').innerHTML=items.map(([name,value])=>`<div class="objective-status-row"><span>${name}</span><span>${value}</span></div>`).join('');
 }
 let videoTimelineHandlersInstalled=false;
@@ -214,7 +214,7 @@ function renderFrameSafety(frame){
   const reason=typeof advice.reason==='string'&&advice.reason.trim()?advice.reason:null;
   const explanation=typeof advice.explanation==='string'&&advice.explanation.trim()?advice.explanation:null;
   const statusLabel=riskState==='insufficient'?'COLLISION RISK UNAVAILABLE — INSUFFICIENT EVIDENCE':(riskValue||'ASSESSMENT STATUS UNAVAILABLE');
-  const statusNote=riskState==='insufficient'?'<p class="risk-status-note">The available evidence does not support a reliable collision-risk classification.</p>':'';
+  const statusNote=riskState==='insufficient'?'<p class="risk-status-note">The available evidence does not support a reliable collision-risk classification.</p>':(assessment.physical_risk_available===false?'<p class="risk-status-note">Image-space visual screening only; physical distance and TTC are not calibrated.</p>':'');
   const objectEvidence=listHtml(advice.object_evidence,item=>{
     const label=item.class||item.class_name||'tracked object';
     const box=Array.isArray(item.bbox)?` · bounding box [${item.bbox.map(value=>Number(value).toFixed(1)).join(', ')}] px`:'';
@@ -232,6 +232,13 @@ function renderFrameSafety(frame){
     return `Track ${escapeHtml(item.track_id)} · ${escapeHtml(item.method||'method unavailable')} · horizon ${Number.isFinite(item.horizon_seconds)?Number(item.horizon_seconds).toFixed(2)+' s':'unavailable'} · ${escapeHtml(item.coordinate_units||'units unavailable')} · observation frame ${escapeHtml(item.observation_frame_id??'unavailable')}: ${points}`;
   });
   const conflicts=listHtml(advice.evidence,item=>{
+    if(Number.isInteger(item.track_id)){
+      const label=item.class||item.class_name||'tracked road user';
+      const overlap=item.current_corridor_overlap?'overlaps the approximate corridor':'predicted to enter the approximate corridor';
+      const confidence=Number.isFinite(item.confidence)?` · confidence ${(item.confidence*100).toFixed(1)}%`:'';
+      const freshness=item.status==='occluded'?` · last seen ${Number.isFinite(item.evidence_age_seconds)?Number(item.evidence_age_seconds).toFixed(2)+' s':'recently'} ago`:'';
+      return `${escapeHtml(label)} (ID: ${escapeHtml(item.track_id)}) · ${escapeHtml(item.risk_level||'risk unavailable')} · ${overlap}${confidence}${freshness}`;
+    }
     const distance=Number.isFinite(item.distance_px)?` · ${Number(item.distance_px).toFixed(2)} px`:'';
     const time=Number.isFinite(item.timestamp)?` @ ${Number(item.timestamp).toFixed(3)} s`:'';
     return `Predicted paths for tracks ${escapeHtml(item.track_a??'?')} and ${escapeHtml(item.track_b??'?')}${distance}${time}`;
@@ -254,7 +261,7 @@ function renderFrameSafety(frame){
   }
   const whyContent=`<p>${escapeHtml(reason||explanation||'No explanation was supplied by the backend.')}</p>`;
   const frameReference=`Source frame ${escapeHtml(advice.frame_id??frame.frame_id??'unavailable')} · ${Number.isFinite(advice.timestamp)?Number(advice.timestamp).toFixed(3):'time unavailable'} s`;
-  container.innerHTML=`<div class="safety-xai" data-risk-state="${riskState}" aria-live="polite"><section class="recommended-action-card" aria-labelledby="recommendedActionHeading"><h4 id="recommendedActionHeading">RECOMMENDED ACTION</h4><p class="recommended-action-text">${escapeHtml(action)}</p>${statusNote}</section><div class="risk-status-row"><span class="risk-status-indicator">${escapeHtml(statusLabel)}</span><span class="risk-assessment-mode">${escapeHtml(advice.assessment_mode||assessment.mode||'mode unavailable')}</span></div><section class="xai-section xai-why"><h4>WHY THIS ACTION?</h4>${whyContent}</section><details class="xai-details"><summary>Supporting evidence &amp; uncertainty</summary><section class="xai-section"><h5>Supporting evidence</h5><dl class="xai-evidence-grid"><div><dt>Risk factors</dt><dd>${riskFactors}</dd></div><div><dt>Tracked objects</dt><dd>${objectEvidence}</dd></div><div><dt>Observed motion</dt><dd>${motionEvidence}</dd></div><div><dt>Predicted trajectories</dt><dd>${trajectoryEvidence}</dd></div><div><dt>Prediction status</dt><dd>${escapeHtml(predictionStatus)}</dd></div><div><dt>Potential conflicts</dt><dd>${conflicts}</dd></div><div><dt>Full explanation</dt><dd>${escapeHtml(explanation||'No additional explanation was supplied.')}</dd></div></dl></section><section class="xai-section xai-limitations"><h5>Uncertainty &amp; missing evidence</h5><dl class="xai-evidence-grid"><div><dt>Uncertainty</dt><dd>${uncertainties}</dd></div><div><dt>Unavailable evidence</dt><dd>${unavailable}</dd></div></dl></section></details><p class="xai-frame-reference">${frameReference}</p></div>`;
+  container.innerHTML=`<div class="safety-xai" data-risk-state="${riskState}" aria-live="polite"><section class="recommended-action-card" aria-labelledby="recommendedActionHeading"><h4 id="recommendedActionHeading">RECOMMENDED ACTION</h4><p class="recommended-action-text">${escapeHtml(action)}</p>${statusNote}</section><div class="risk-status-row"><span class="risk-status-indicator">${escapeHtml(statusLabel)}</span><span class="risk-assessment-mode">${escapeHtml(advice.assessment_mode||assessment.mode||'mode unavailable')}</span></div><section class="xai-section xai-why"><h4>WHY THIS ACTION?</h4>${whyContent}</section><details class="xai-details"><summary>Supporting evidence &amp; uncertainty</summary><section class="xai-section"><h5>Supporting evidence</h5><dl class="xai-evidence-grid"><div><dt>Risk factors</dt><dd>${riskFactors}</dd></div><div><dt>Tracked objects</dt><dd>${objectEvidence}</dd></div><div><dt>Observed motion</dt><dd>${motionEvidence}</dd></div><div><dt>Predicted trajectories</dt><dd>${trajectoryEvidence}</dd></div><div><dt>Prediction status</dt><dd>${escapeHtml(predictionStatus)}</dd></div><div><dt>Potential hazards / conflicts</dt><dd>${conflicts}</dd></div><div><dt>Full explanation</dt><dd>${escapeHtml(explanation||'No additional explanation was supplied.')}</dd></div></dl></section><section class="xai-section xai-limitations"><h5>Uncertainty &amp; missing evidence</h5><dl class="xai-evidence-grid"><div><dt>Uncertainty</dt><dd>${uncertainties}</dd></div><div><dt>Unavailable evidence</dt><dd>${unavailable}</dd></div></dl></section></details><p class="xai-frame-reference">${frameReference}</p></div>`;
 }
 window.addEventListener('resize',()=>{const frame=frameAtOutputTime($('outputVideo').currentTime||0);drawPredictions(frame?.predictions||[]);});
 $('downloadJson').addEventListener('click',()=>{if(currentJob)window.open(`/api/jobs/${currentJob}/download/json`) });

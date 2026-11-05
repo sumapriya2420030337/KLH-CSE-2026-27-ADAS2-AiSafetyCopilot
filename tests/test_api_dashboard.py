@@ -20,8 +20,12 @@ def test_capabilities_are_explicit_and_honest():
     with TestClient(app) as client:
         capabilities = client.get("/api/capabilities").json()
         assert capabilities["perception"]["lanes"] is False
+        assert capabilities["perception"]["traffic_signs"] is True
+        assert capabilities["perception"]["traffic_sign_classes"] == ["stop sign"]
         assert capabilities["tracking_prediction"]["trained_lstm"] is False
         assert capabilities["risk_xai"]["real_video_risk"] is False
+        assert capabilities["risk_xai"]["image_space_visual_hazard_proxy"] is True
+        assert capabilities["risk_xai"]["calibrated_physical_risk"] is False
         assert capabilities["risk_xai"]["deterministic_xai"] is True
 
 
@@ -176,8 +180,8 @@ def test_results_api_backfills_xai_for_legacy_frames_without_predictions(
     assert bus_frame["output_frame_index"] == 144
     assert bus_frame["timestamp"] == 24.024
     assert bus_frame["predictions"] == []
-    assert bus_advice["risk_level"] == "INSUFFICIENT EVIDENCE"
-    assert bus_advice["recommended_action"].startswith("Do not issue a confident")
+    assert bus_advice["risk_level"] == "SAFE"
+    assert bus_advice["status"] == "evaluated_visual_proxy"
     assert bus_advice["object_evidence"][0]["track_id"] == 12
     assert bus_advice["object_evidence"][0]["class"] == "bus"
     assert bus_advice["object_evidence"][0]["confidence"] == 0.827
@@ -186,6 +190,7 @@ def test_results_api_backfills_xai_for_legacy_frames_without_predictions(
     assert bus_advice["explanation"]
     assert "2 history observation(s)" in bus_advice["explanation"]
     assert "requires at least 5" in bus_advice["explanation"]
+    assert "not a confirmed physical collision" in bus_advice["explanation"]
     prediction_advice = prediction_frame["risk_assessment"]["advice"]
     assert prediction_advice["trajectory_evidence"][0]["track_id"] == 13
     assert prediction_advice["prediction_status"] == "available"

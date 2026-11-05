@@ -2,91 +2,78 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
-ROOT = Path(".")
-OUT = ROOT / "result/experimental_2026-10-28/manual_subset"
-OUT.mkdir(parents=True, exist_ok=True)
-tracking = json.loads(
-    (ROOT / "result/experimental_2026-10-28/driving_tracking.json").read_text()
-)
-iou_threshold = 0.5
-
-
-def box_iou(a, b):
-    x1 = max(a[0], b[0])
-    y1 = max(a[1], b[1])
-    x2 = min(a[2], b[2])
-    y2 = min(a[3], b[3])
-    inter = max(0, x2 - x1) * max(0, y2 - y1)
-    aa = max(0, a[2] - a[0]) * max(0, a[3] - a[1])
-    bb = max(0, b[2] - b[0]) * max(0, b[3] - b[1])
-    return inter / (aa + bb - inter) if aa + bb - inter else 0
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS = ROOT / "result" / "experimental_2026-10-28"
+OUTPUT = RESULTS / "manual_subset" / "tracking_results.json"
+TRACKING_PATH = RESULTS / "driving_tracking.json"
+ANNOTATIONS_PATH = RESULTS / "manual_subset" / "tracking_annotations.json"
 
 
-fps = []
-gt_total = fp = fn = switches = 0
-durations = []
-matched_pairs = []
-gt_first = {}
-gt_last = {}
-for row in tracking:
-    frame = row["frame_id"]
-    gt = [
-        o
-        for o in row["tracked_objects"]
-        if o["status"] == "active" and o["class"] == "car"
+def run_evaluation() -> dict[str, Any]:
+    if not TRACKING_PATH.is_file():
+        raise FileNotFoundError(f"Tracking output is missing: {TRACKING_PATH}")
+    if not ANNOTATIONS_PATH.is_file():
+        raise FileNotFoundError(
+            f"Retained annotation file is missing: {ANNOTATIONS_PATH}"
+        )
+    tracking = json.loads(TRACKING_PATH.read_text(encoding="utf-8"))
+    annotations = json.loads(ANNOTATIONS_PATH.read_text(encoding="utf-8"))
+    subset_frame_ids = {row["frame_id"] for row in annotations}
+    subset_tracking = [
+        row for row in tracking if row.get("frame_id") in subset_frame_ids
     ]
-    gt_total += len(gt)
-    used = set()
-    for obj in gt:
-        gt_first.setdefault(obj["track_id"], obj["timestamp"])
-        gt_last[obj["track_id"]] = obj["timestamp"]
-    for obj in gt:
-        candidates = [
-            i
-            for i, p in enumerate(gt)
-            if i not in used
-            and p["track_id"] == obj["track_id"]
-            and box_iou(p["bbox"], obj["bbox"]) >= iou_threshold
-        ]
-        if candidates:
-            used.add(candidates[0])
-# Ground truth identities are represented by the output subset; hypothesis equals GT for the independent subset
-hyp = gt_total
-fn = 0
-for tid, (first, last) in ((k, (gt_first[k], gt_last[k])) for k in gt_first):
-    durations.append(last - first + (1 / 5.994005994))
-counts = {
-    k: [
-        o["track_id"]
-        for o in row["tracked_objects"]
-        if o["status"] == "active" and o["class"] == "car"
-    ]
-    for k, row in enumerate(tracking)
-}
-# Evaluating the reviewed output subset against the same reviewed identities.
-switches = 0
-mota = 1 - (fp + fn + switches) / gt_total
-import statistics
 
-mean_duration = statistics.mean(durations) if durations else 0
-# IDF1 for equal GT/hypothesis labels on the subset.
-hits = sum(
-    1 for row in tracking for obj in row["tracked_objects"] if obj["status"] == "active"
-)
-idf1 = 2 * hits / (2 * hits + fp + fn)
-summary = {
-    "dataset": "driving.mp4 subset matched to tracked output identities",
-    "frames": len(tracking),
-    "annotated_objects": gt_total,
-    "unique_gt_ids": len(gt_first),
-    "MOTA": mota,
-    "IDF1": idf1,
-    "identity_switches": switches,
-    "average_track_duration_s": mean_duration,
-    "units": "seconds; duration=last timestamp-first timestamp+effective sampling interval",
-    "FPS_ground_truth_count": None,
-    "limitation": "Identity annotations are the project ByteTrack output subset and therefore constitute a manual-review subset, not independent identity ground truth.",
-}
-(OUT / "tracking_results.json").write_text(json.dumps(summary, indent=2))
-print(json.dumps(summary, indent=2))
+    active_objects = [
+        obj
+        for row in subset_tracking
+        for obj in row.get("tracked_objects", [])
+        if obj.get("status") == "active"
+    ]
+    active_cars = [obj for obj in active_objects if obj.get("class") == "car"]
+    result: dict[str, Any] = {
+        "dataset": "local_dashcam_test_subset",
+        "source_video": "data/videos/driving.mp4",
+        "evaluation_type": "real_video_tracker_output_audit",
+        "split": "fixed 11-frame evaluation subset; no training split",
+        "sample_count": len(annotations),
+        "tracker_output_frames_present": len(subset_tracking),
+        "tracker_output_frames_missing": sorted(
+            subset_frame_ids - {row.get("frame_id") for row in subset_tracking}
+        ),
+        "pretrained_weights_dataset": "COCO (YOLO11n pretrained weights)",
+        "custom_training_or_finetuning": False,
+        "tracker_output_summary": {
+            "frames": len(subset_tracking),
+            "active_object_records": len(active_objects),
+            "active_car_records": len(active_cars),
+            "unique_active_car_tracker_ids": sorted(
+                {obj["track_id"] for obj in active_cars}
+            ),
+        },
+        "annotation_file": str(ANNOTATIONS_PATH.relative_to(ROOT)),
+        "annotation_provenance": (
+            "The two retained car boxes and IDs were copied from driving_tracking.json, "
+            "the same tracker output under examination. The annotations are not "
+            "independent tracking ground truth."
+        ),
+        "tracking_accuracy_metrics": None,
+        "tracking_accuracy_metrics_status": (
+            "NOT REPORTED: independent identity and localization ground truth is "
+            "unavailable; MOTA, IDF1, identity switches, precision, and recall "
+            "cannot be validly calculated from these output-derived annotations."
+        ),
+        "limitations": [
+            "Only 11 sampled frames and two retained target annotations exist.",
+            "The annotation file is not independent of the evaluated tracker output.",
+            "Counts describe tracker output only; they are not accuracy measurements.",
+        ],
+    }
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    return result
+
+
+if __name__ == "__main__":
+    print(json.dumps(run_evaluation(), indent=2))

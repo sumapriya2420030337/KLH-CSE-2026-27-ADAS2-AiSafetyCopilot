@@ -12,6 +12,9 @@ def test_default_config():
     assert 0 < config.confidence < 1
     assert 0 < config.iou < 1
     assert config.image_size > 0
+    assert {"car", "truck", "person", "traffic light", "stop sign"}.issubset(
+        config.object_classes
+    )
 
 
 def test_explicit_cpu_device():

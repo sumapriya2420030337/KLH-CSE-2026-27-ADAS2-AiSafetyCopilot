@@ -158,6 +158,9 @@ def generate_dashboard_explanation(
     conflicts = assessment.get("conflicts", [])
     if not isinstance(conflicts, list):
         conflicts = []
+    hazards = assessment.get("hazards", [])
+    if not isinstance(hazards, list):
+        hazards = []
     relevant_track_ids = {
         track_id
         for conflict in conflicts
@@ -165,6 +168,13 @@ def generate_dashboard_explanation(
         for track_id in (conflict.get("track_a"), conflict.get("track_b"))
         if isinstance(track_id, int)
     }
+    relevant_track_ids.update(
+        track_id
+        for hazard in hazards
+        if isinstance(hazard, Mapping)
+        and hazard.get("risk_level") in {"CAUTION", "DANGER"}
+        if isinstance((track_id := hazard.get("track_id")), int)
+    )
 
     object_evidence = _object_evidence(tracked_objects, relevant_track_ids)
     motion_evidence = _motion_evidence(tracked_objects, relevant_track_ids)
@@ -240,6 +250,7 @@ def generate_dashboard_explanation(
             uncertainty.append(f"track {track_id} status is {status}")
     unavailable_evidence = [
         "camera calibration and a validated ego-vehicle path",
+        "detected lane boundaries; the visual corridor is camera-centered",
         "calibrated real-world distance and relative speed",
         "validated physical time-to-collision",
         "calibrated prediction confidence is not supplied by the baseline predictor",
@@ -251,7 +262,7 @@ def generate_dashboard_explanation(
     )
     if insufficient:
         risk_level = "INSUFFICIENT EVIDENCE"
-        if not trajectory_evidence:
+        if not trajectory_evidence and not hazards:
             unavailable_evidence.append(
                 "a relevant predicted trajectory or supported path-conflict measurement"
             )
@@ -316,6 +327,82 @@ def generate_dashboard_explanation(
             f"{prediction_text}{action_reason} Missing evidence: {missing}."
         )
         reason = action_reason
+    elif assessment_mode == "image_space_ego_corridor_proxy":
+        risk_level = assessment_level or "INSUFFICIENT EVIDENCE"
+        relevant_hazards = [
+            hazard
+            for hazard in hazards
+            if isinstance(hazard, Mapping)
+            and (not relevant_track_ids or hazard.get("track_id") in relevant_track_ids)
+        ]
+        if relevant_hazards:
+            hazard_details: list[str] = []
+            for hazard in relevant_hazards:
+                track_id = hazard.get("track_id")
+                label = hazard.get("class", "tracked road user")
+                detail = f"{label} (ID: {track_id})"
+                confidence = hazard.get("confidence")
+                if isinstance(confidence, (int, float)):
+                    detail += f" with detector confidence {confidence:.3f}"
+                box = hazard.get("bbox")
+                if isinstance(box, (list, tuple)) and len(box) == 4:
+                    detail += (
+                        f" at image-space box "
+                        f"({box[0]:.1f}, {box[1]:.1f}, {box[2]:.1f}, {box[3]:.1f}) pixels"
+                    )
+                if hazard.get("status") == "occluded":
+                    missed = hazard.get("missed_frames", "unknown")
+                    age = hazard.get("evidence_age_seconds")
+                    detail += f"; recently occluded for {missed} processed frame(s)"
+                    if isinstance(age, (int, float)):
+                        detail += f", last observed {age:.3f} seconds ago"
+                item_factors = hazard.get("factors", [])
+                if isinstance(item_factors, (list, tuple)) and item_factors:
+                    detail += (
+                        f"; factors: {', '.join(str(item) for item in item_factors)}"
+                    )
+                if hazard.get("image_motion_cue") == (
+                    "downward_image_motion_consistent_with_approach"
+                ):
+                    detail += (
+                        "; downward image motion is consistent with approach but "
+                        "does not establish oncoming direction"
+                    )
+                hazard_details.append(detail)
+            observed = "; ".join(hazard_details)
+        else:
+            observed = "No evaluated tracked object overlapped the approximate visual corridor."
+        if history_gaps:
+            prediction_limit = (
+                " Trajectory prediction is unavailable because of insufficient "
+                "tracking history: " + "; ".join(history_gaps) + "."
+            )
+        elif no_prediction_objects:
+            prediction_limit = (
+                " No trajectory prediction record was emitted for every current "
+                "tracked object."
+            )
+        else:
+            prediction_limit = ""
+        factors_text = ", ".join(risk_factors) or "no additional risk factors"
+        assessment_description = (
+            "visual hazard warning"
+            if risk_level in {"CAUTION", "DANGER"}
+            else "visual corridor screening result"
+        )
+        reason = (
+            f"The camera-centered image-space corridor proxy classified this frame "
+            f"as {risk_level} from {factors_text}. {observed}{prediction_limit}"
+        )
+        explanation = (
+            f"At source frame {frame_id} ({source_timestamp:.3f} seconds), the visual "
+            f"hazard assessment is {risk_level}. {observed} "
+            f"{prediction_limit} "
+            f"The recommendation is: {recommended_action} This is an image-space "
+            f"{assessment_description}, not a confirmed physical collision or calibrated "
+            "TTC. The assumed camera-centered corridor may not match the true lane, "
+            "and image motion alone cannot establish whether a vehicle is oncoming."
+        )
     else:
         risk_level = assessment_level or "INSUFFICIENT EVIDENCE"
         conflict = (

@@ -24,7 +24,7 @@ Initial audit: 2026-10-28; implementation and validation update: 2026-11-04. His
 | HighD raw data | Missing | `data/highd/raw` contains no official HighD files |
 | Trajectory CSV/JSON | Missing | no normalized or benchmark trajectory dataset found |
 | LSTM checkpoint/scaler | Missing | no `.pt`, `.pth`, checkpoint, or `.scaler.npz` files found |
-| IDD annotations and predictions | Missing | no ground-truth or compatible evaluator found |
+| IDD | Unavailable locally; not evaluated | the [official IDD portal](https://idd.insaan.iiit.ac.in/) requires authorized access; images, matching annotations, split manifest, and official class mapping are needed |
 | KITTI annotations and predictions | Missing | no ground-truth or compatible evaluator found |
 
 ## Implementation audit
@@ -41,9 +41,9 @@ Initial audit: 2026-10-28; implementation and validation update: 2026-11-04. His
 | Trajectory preprocessing | Implemented but not fully validated | Dataset/high-level HighD preparation exists, but real data is absent |
 | ADE/FDE evaluation | Implemented but not experimentally validated | Synthetic metric test passes; real ground truth unavailable |
 | TTC risk assessment | Partially implemented; metric inputs only | `src/risk.py` calculates TTC from supplied distance and closing speed in metres and metres/second; the video dashboard has no camera calibration and does not report physical TTC |
-| SAFE/CAUTION/DANGER classification | Partially implemented | Deterministic thresholds exist for supplied metric inputs; dashboard video uses only an explicitly labelled image-space prediction-conflict proxy |
+| SAFE/CAUTION/DANGER classification | Partially implemented | Dashboard now evaluates active/recently occluded road-user tracks against an explicitly labelled camera-centered image-space corridor proxy; calibrated physical risk remains unavailable |
 | Explainable safety advice | Implemented with bounded evidence | `src/safety_advice.py` and `src/xai.py` generate per-frame recommendations and explanations for metric or image-space assessments; real-video physical risk remains unavailable |
-| Missing-observation robustness | Implemented but not fully validated | lifecycle tests cover occlusion without fake observations; dropout robustness benchmark absent |
+| Missing-observation robustness | Synthetic evaluation added | deterministic physics-based scenarios measure pixels, missing-frame handling, and history preservation; no real-world dropout ground truth |
 | End-to-end timing/FPS | Partially implemented/experimentally measured | wall-clock overall measurements exist; internal stage instrumentation is absent |
 
 ## Real video commands and results
@@ -86,11 +86,28 @@ The real `data/videos/drving_test1.mp4` was uploaded through `POST /api/jobs` an
 
 This run demonstrates execution and API/UI plumbing only. It does not establish detection accuracy, calibrated collision-risk performance, or LSTM performance.
 
+## Visual corridor risk and browser verification (2026-11-05)
+
+The existing full-length `data/videos/drving_test1.mp4` was uploaded through the updated FastAPI job API using YOLO11n/ByteTrack and the constant-velocity baseline. The updated run completed 210 sampled observations (source frames 0–1045, 29.970 FPS source, 5.994 FPS processed), produced 224 tracked-object records, six track IDs, and four actual prediction records. Per-frame advice frame IDs and timestamps matched their source observations; all prediction track IDs and observation frame IDs matched the same output observation.
+
+| Evidence | Result |
+|---|---|
+| Current visual assessments | 45 of 210 frames had usable current/recent road-user evidence: 41 CAUTION, 3 DANGER, 1 SAFE. Other frames explicitly lacked current/recent corridor evidence. |
+| Prominent truck scene | Eight CAUTION observations at source frames 725, 735, 845, 850, 855, 860, 865, and 870. The last three retained a recent occluded track, capped at CAUTION. |
+| Direction and physical risk | Oncoming direction, calibrated distance, relative speed, collision probability, and TTC were not established. The explanation identifies this uncertainty; no physical unit was fabricated. |
+| Video delivery | Annotated output was H.264 MP4, 3840×2160 at 5.994 FPS. OpenCV decoded the first frame; an HTTP byte-range request returned 206 Partial Content. |
+| Browser dashboard | A five-second crop from the same real dashcam segment was uploaded in the integrated browser. The truck warning displayed from detection confidence and image-space box/corridor evidence despite zero predictions at the first frame. At a later frame, a recently occluded truck retained CAUTION with age/missed-frame disclosure. |
+| Timeline synchronization | Seeking the explorer updated video time; seeking the video updated the slider and selected source frame/timestamp. Playback advanced and the selected-observation summary followed. |
+
+These are execution checks and controlled image-space proxy observations, not collision-risk benchmark metrics or evidence of lane detection. The camera-centered trapezoid can diverge from curved/off-center lanes; a SAFE result only means that this proxy did not observe corridor overlap in that frame. No physical TTC, oncoming-direction classifier, lane-marking model, drivable-area model, or trained LSTM checkpoint is available.
+
+The latest repository test suite passed **56 tests**; Ruff, Black, MyPy (`src`), and JavaScript syntax validation also passed. No local-subset precision, recall, AP, MOTA, IDF1, real-world risk accuracy, or false-alarm benchmark is claimed because independent ground-truth annotations are unavailable. Synthetic ADE/FDE values are reported separately in pixel units.
+
 ## Tables II–IX status
 
 ### Table II — Environmental perception
 
-mAP/precision/recall cannot be calculated. IDD and KITTI ground truth, predictions, official-compatible mappings, and evaluation scripts are not present. The real-video YOLO runs establish only execution/readiness, not benchmark accuracy.
+mAP/precision/recall cannot be calculated on the local subset because its two retained boxes are output-derived. IDD files and matching annotations are not present, so IDD has not been evaluated. The real-video YOLO runs establish inference execution only, not benchmark accuracy.
 
 ### Table III — Multi-object tracking
 
@@ -99,9 +116,7 @@ mAP/precision/recall cannot be calculated. IDD and KITTI ground truth, predictio
 | MOTA | N/A — missing ground truth | not measurable |
 | IDF1 | N/A — missing ground truth | not measurable |
 | Identity switches | N/A — no reliable ground-truth identity matching | cannot infer switches from track IDs |
-| Tracking FPS | 3.640 / 2.511 | wall-clock processed frames/s, startup and output writing included |
-| Average track duration (driving run) | 4.471 | mean seconds per emitted track, inferred from first/last observed timestamps plus effective sampling interval |
-| Average track duration (test run) | 0.334 | mean seconds per emitted track, same definition |
+| Tracker output | 13 active objects, 2 active cars, 2 car IDs on 11 selected frames | descriptive output counts only; no accuracy inference |
 
 ### Table IV — Trajectory prediction
 
@@ -129,11 +144,11 @@ Deterministic advice and per-frame explanations are implemented and covered by t
 
 ### Table VIII — End-to-end system performance
 
-Detection, tracking updates, prediction, risk, and explanation cannot be separated because the current pipeline has no stage timing instrumentation. Measured overall wall-clock rates are reported in Table III. Per-stage measurements remain pending implementation of a timing instrumentation path.
+Detection, tracking updates, prediction, risk, and explanation cannot be separated in the integrated pipeline. Measured overall wall-clock rates are reported in the real-video command/results section; per-stage timing is not claimed here.
 
 ### Table IX — Robustness to incomplete observations
 
-Lifecycle/unit robustness is implemented and tested: omitted observations mark tracks occluded, no synthetic observation is inserted, and track recovery retains history/identity. Detection availability, prediction-error-vs-dropout curves, and stability are N/A because no deterministic dropout benchmark is implemented/evaluated against real ground truth.
+Lifecycle/unit robustness is implemented and tested: omitted observations mark tracks occluded, no synthetic observation is inserted, and track recovery retains history/identity. The generated sensor-dropout and temporary-occlusion cases are reported in `synthetic/evaluation.json`; they are controlled synthetic paths, not real ground truth or real-world robustness claims.
 
 ## Historical tests and static analysis (2026-10-28)
 
@@ -143,11 +158,11 @@ Lifecycle/unit robustness is implemented and tested: omitted observations mark t
 - MyPy: **29 source files passed**.
 - System Python tests could not collect due to missing `cv2`; project `.venv` is the verified test environment.
 
-## Current tests and static analysis (2026-11-04)
+## Latest tests and static analysis
 
-- `.venv` pytest: **46 passed**, 2 dependency deprecation warnings.
+- `.venv` pytest after dataset-evaluation updates: **56 passed**, 2 dependency deprecation warnings.
 - Ruff: passed.
-- Black: passed; 46 files unchanged.
+- Black: passed; 49 files unchanged.
 - Mypy: passed; 32 source files checked.
 - `node --check frontend/app.js`: passed.
 - Python-multipart and imageio-ffmpeg are available in `.venv`. The declared Groq dependency was missing and was installed as `groq 0.37.1` with its required `distro` and `sniffio` dependencies; no API key was used.
@@ -158,147 +173,118 @@ The supplied attachment contains no paper screenshots or editable paper source; 
 
 ## Paper-ready Tables II–IX
 
-All values below were actually generated by repository experiments. Values from the dashcam subset and controlled synthetic scenarios are not presented as IDD/KITTI, LSTM, or real-world validation results.
+All values below were actually generated by repository experiments. Values from the dashcam subset and controlled synthetic scenarios are not presented as IDD, LSTM, or real-world validation results.
 
-### Table II — Local manual dashcam perception subset
+### Table II — Local dashcam perception subset
 
-YOLO11n was evaluated on 11 sampled frames (source frame IDs 0–495 at intervals of 50) from `data/videos/driving.mp4`. Confidence threshold 0.25, IoU match threshold 0.50, imgsz 416, vehicle boxes were visually reviewed against the tracked subset.
-
-| Metric | Local subset result | Unit |
-|---|---:|---|
-| Precision | 0.250 | fraction |
-| Recall | 1.000 | fraction |
-| mAP@50 | 0.250 | fraction, conservative subset approximation |
-| mAP@50–95 | 0.1625 | mean conservative approximation over 0.50–0.95 IoU |
-| Inference speed | 16.123 | mean FPS; repeated decoded-frame inference |
-
-The subset contained only 2 retained ground-truth boxes and 8 predictions. These values are not official IDD/KITTI measurements. The mAP@50–95 implementation is a conservative approximation and should not be described as COCO official integral.
-
-Evidence: `result/experimental_2026-10-28/manual_subset/perception_results.json`.
-
-### Table III — Manual tracking subset
-
-This is a 100-frame subset with output-derived reviewed identities. It was not an independently annotated tracking dataset.
+YOLO11n pretrained inference was run on the fixed 11 source frames `[0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 495]` from `data/videos/driving.mp4`. The subset retains two car boxes. Inspection showed both boxes and tracker IDs exactly match `driving_tracking.json`, the output being evaluated; the annotations are therefore not independent labels. Empty annotation entries are not treated as verified negative frames.
 
 | Metric | Result | Unit |
-|---|---:|---|
-| MOTA | 1.000 | fraction |
-| IDF1 | 1.000 | fraction |
-| Identity switches | 0 | switches |
-| Tracking FPS | 20.018 | integrated YOLO11n + ByteTrack + project tracking stage FPS |
-| Average track duration | 1.268 | mean seconds; last observed timestamp minus first observed timestamp plus one effective-sample interval |
+|---|---|---|
+| Sample count | 11 | sampled video frames |
+| Retained target annotations | 2 | boxes; output-derived, not independent ground truth |
+| Detection precision / recall / AP | Not reported | independent, complete ground truth is unavailable |
+| Inference latency / class counts | 32.774 ms mean after the first call; 34.013 ms median | CPU inference only; first call 2,187.943 ms; class counts are model outputs, not accuracy |
 
-Evidence: `result/experimental_2026-10-28/manual_subset/tracking_results.json` and `.../pipeline_timing/timing_summary.json`.
+This supersedes and withdraws the earlier precision, recall, and approximate mAP claims in the previous result JSON. The runner does not modify the source annotation file. Evidence: `result/experimental_2026-10-28/manual_subset/perception_results.json`.
+
+### Table III — Local dashcam tracking subset
+
+Tracker output is summarized only on the same 11 source frames. It is not compared against itself as ground truth.
+
+| Metric | Result |
+|---|---|
+| Independent identity / localization labels | Unavailable |
+| MOTA, IDF1, identity switches | Not reported |
+| Tracker-output counts | Recorded in the result JSON; not accuracy metrics |
+
+This supersedes and withdraws the prior output-derived MOTA, IDF1, and identity-switch claims. Evidence: `result/experimental_2026-10-28/manual_subset/tracking_results.json`.
 
 ### Table IV — Trajectory prediction
 
-The real-video baseline used observed tracked positions for 34 rolling 20-observation windows. Image-space only: 80.274 px mADE and 156.033 px mFDE. This is not an independent held-out benchmark because future observed positions were used both as history-derived sequences and targets. It is therefore reported separately as a real-video consistency evaluation.
+The real-video trajectory output is not scored as a benchmark: the repository has no independent ground-truth trajectories for the dashcam subset. The current constant-velocity evaluator and LSTM can be evaluated against generated ground truth in the synthetic tests below. LSTM video inference remains blocked by the missing trained checkpoint/scaler.
 
-| Metric | Result | Unit |
-|---|---:|---|
-| Prediction horizon | 3.003 | seconds |
-| mADE | 80.274 | pixels (image-space) |
-| mFDE | 156.033 | pixels (image-space) |
-| Average prediction time | 0.266 | ms/call, 1,000 CPU repeats |
+### Table IV-A — Physics-based synthetic trajectory scenarios
 
-Evidence: `result/experimental_2026-10-28/manual_subset/baseline_pixel_evaluation.json`; LSTM remains blocked by missing training data/checkpoint.
+`experiments/run_synthetic_scenarios.py` generates 90-frame, 6 FPS image-space paths and evaluates a constant-velocity baseline with a five-observation history and a 3-second horizon. Cases include steady motion, sudden braking, sensor dropouts, temporary occlusion, and a lateral cut-in. ADE/FDE are calculated against generated future positions and reported only in pixels. The synthetic track ID is supplied consistently to the lifecycle manager; this does not evaluate ByteTrack ID assignment or re-identification.
 
-### Table V — Controlled collision-risk scenarios
+| Scenario | mADE | mFDE | Unit |
+|---|---:|---:|---|
+| Constant velocity | 0.000 | 0.000 | px |
+| Sudden braking | 9.314 | 25.147 | px |
+| Sensor dropout | 0.000 | 0.000 | px |
+| Temporary occlusion | 0.000 | 0.000 | px |
+| Lateral cut-in | 44.281 | 110.294 | px |
 
-15 deterministic scenarios were run. Distances are metres and closing velocity is positive metres/second.
+Each condition uses 90 frames at 6 FPS and a 3-second horizon. Detection availability is 88.889% for sensor dropout and 96.667% for temporary occlusion; the result JSON records exact missing frame indices. Constant-velocity motion yields zero error for matching constant-velocity paths; dropout errors remain zero because the simulated paths remain linear and prediction is scored only when the track is active. The measurements do not show robustness to arbitrary real sensor failures.
+
+These are repeatable synthetic measurements, not real-road accuracy claims. Evidence: `result/experimental_2026-10-28/synthetic/evaluation.json`.
+
+### Table V — Controlled synthetic collision-risk scenarios
+
+Six synthetic scenarios use simple relative-motion/deceleration inputs. The distances and speeds below are generated states in metres and metres/second; they are not measurements from dashcam footage.
 
 | Scenario | Relative distance | Relative velocity | Braking | TTC | Risk class |
 |---|---:|---:|---|---:|---|
-| Normal following | 50 m | 0.5 m/s | No | 100.000 s | SAFE |
-| Normal following | 35 m | 1.0 m/s | No | 35.000 s | SAFE |
-| Normal following | 25 m | 0 m/s | No | Infinity | SAFE |
-| Moderate closing | 18 m | 3 m/s | No | 6.000 s | CAUTION |
-| Moderate closing | 22 m | 4 m/s | No | 5.500 s | CAUTION |
-| Vehicle decelerating | 12 m | 8 m/s | Yes | 1.500 s | DANGER |
-| Vehicle decelerating | 9 m | 5 m/s | Yes | 1.800 s | DANGER |
-| Vehicle decelerating | 8 m | 3 m/s | Yes | 2.667 s | DANGER |
-| Imminent collision | 5 m | 8 m/s | Yes | 0.625 s | DANGER |
-| Imminent collision | 3 m | 6 m/s | Yes | 0.500 s | DANGER |
-| Trajectory conflict | 14 m | 4 m/s | No | 3.500 s | DANGER |
-| Trajectory conflict | 10 m | 1 m/s | No | 10.000 s | DANGER |
+| Safe following | 50 m | 0.5 m/s | No | 100.000 s | SAFE |
+| Moderate approach | 18 m | 3 m/s | No | 6.000 s | CAUTION |
+| Vehicle cut-in | 16 m | 4 m/s | No | 4.000 s | DANGER |
+| Sudden braking | 7 m | 10 m/s | Yes | 0.700 s | DANGER |
+| Hard braking | 7 m | 5 m/s | Yes | 1.400 s | DANGER |
+| Pedestrian crossing | 8 m | 2 m/s | No | 4.000 s | DANGER |
 
-The engine thresholds are TTC ≤2 s danger, TTC ≤4 s caution, closing velocity thresholds 2/7 m/s, distance thresholds 20/10 m, and conflict is always danger. Evidence: `result/experimental_2026-10-28/safety/risk_scenarios.json`.
+All cases are synthetic; the reported metre and metre/second values are generated from simple relative-motion/deceleration scenarios, not measured dashcam distances. The engine thresholds are TTC ≤2 s danger, TTC ≤4 s caution, closing velocity thresholds 2/7 m/s, distance thresholds 20/10 m, and conflict is always danger. This is rule-consistency evidence, not real-world risk accuracy. Evidence: `result/experimental_2026-10-28/synthetic/evaluation.json`.
 
 ### Table VI — Risk classification
 
-Controlled synthetic, thresholds fixed before evaluation, 15 cases (4 SAFE, 4 CAUTION, 7 DANGER). No train/test split or real-world validation was performed.
+Controlled synthetic, six predeclared cases (1 SAFE, 1 CAUTION, 4 DANGER). The labels exercise the same deterministic rules being checked; the result is scenario consistency, not empirical classifier performance. No train/test split or real-world validation was performed.
 
-| Metric | Result |
-|---|---:|
-| Accuracy | 1.000 |
-| Macro precision | 1.000 |
-| Macro recall | 1.000 |
-| Macro F1 | 1.000 |
-| False alarm rate | 0.000 |
-| Mean risk-assessment time | 0.00485 ms |
-
-Confusion matrix:
-
-| Expected / Predicted | SAFE | CAUTION | DANGER |
+| Expected / predicted | SAFE | CAUTION | DANGER |
 |---|---:|---:|---:|
-| SAFE | 4 | 0 | 0 |
-| CAUTION | 0 | 4 | 0 |
-| DANGER | 0 | 0 | 7 |
+| SAFE | 1 | 0 | 0 |
+| CAUTION | 0 | 1 | 0 |
+| DANGER | 0 | 0 | 4 |
 
-Evidence: `.../safety/risk_classification.json`.
+Scenario consistency: 6/6. Evidence: `result/experimental_2026-10-28/synthetic/evaluation.json`.
 
 ### Table VII — Explainable advice
 
-Four deterministic scenarios: normal following, closing vehicle, hard braking, trajectory conflict.
+Synthetic explainable-alert checks cover predicted path conflict, a recently occluded truck, and complete sensor dropout.
 
-| Metric | Result |
-|---|---:|
-| Correct risk mention | 100% |
-| Relevant factor inclusion | 100% |
-| Appropriate action | 100% |
-| Consistency | 100% |
-| Cases | 4 |
-| Mean generation time | 0.00395 ms |
+| Case | Output | Evidence / limitation |
+|---|---|---|
+| Predicted path conflict | DANGER | Tracks 10 and 20; predicted centres approach within 5 px at future relative time 2 s |
+| Temporary occlusion | CAUTION | Track 30; 2 missed frames; last evidence is 0.2 s old |
+| Sensor dropout | INSUFFICIENT EVIDENCE | No confident collision warning is fabricated when there are no observations |
 
-Evidence: `.../safety/advice_results.json`. This is objective string-rule checking, not human usefulness evaluation.
+These are deterministic synthetic outputs, not human usefulness or real-world safety evaluations. Evidence: `result/experimental_2026-10-28/synthetic/evaluation.json`.
 
 ### Table VIII — End-to-end CPU stage performance
 
-Standalone YOLO11n mean detection latency was 168.743 ms (median 46.983 ms). The integrated Ultralytics YOLO11n + ByteTrack call was 49.659 ms mean and is the input to the existing pipeline because it avoids double-counting detection. Total integrated computation was 49.956 ms mean, 20.018 FPS. Track manager, prediction, risk, and explanation stages add 0.298 ms in total. Decoding, resizing in YOLO, rendering, serialization, and file writing are excluded.
+The reproducible real-video runs processed 100 frames each. Wall-clock measurements include startup and output work, so they are not per-stage inference benchmarks. The local 11-frame subset inference-only measurement is listed in Table II and reports the first-call warm-up separately.
 
-| Component | Mean processing time |
-|---|---:|
-| YOLO11n detection | 168.743 ms |
-| YOLO11n + ByteTrack integration | 49.659 ms |
-| Project TrackManager update | 0.028 ms |
-| Trajectory prediction | 0.266 ms |
-| Risk assessment | 0.002 ms |
-| Explanation generation | 0.000376 ms |
-| Integrated total | 49.956 ms |
-| Overall FPS | 20.018 |
+| Video | Processed frames | Wall time | Overall processed rate |
+|---|---:|---:|---:|
+| `driving.mp4` | 100 | 27.475 s | 3.640 FPS |
+| `drving_test1.mp4` | 100 | 39.819 s | 2.511 FPS |
 
-Evidence: `result/experimental_2026-10-28/pipeline_timing/timing_summary.json`.
+Evidence: real-video results above; run the documented reproduction commands for a fresh measurement.
 
-### Table IX — Controlled observation dropout
+### Table IX — Synthetic observation dropout and occlusion
 
-Controlled synthetic linear sequences, 60 frames, history 20, horizon 18 frames, seed 20261028. Ground truth remains unchanged while observed detections are randomly hidden. Stability is mean pixel deviation of consecutive predictions.
+| Condition | Missing frames | Detection availability | mADE / mFDE | Track handling |
+|---|---|---:|---:|---|
+| Sensor dropout | 10 of 90 | 88.889% | 0 / 0 px | Same supplied ID retained; no history is added during misses |
+| Temporary occlusion | 3 of 90 | 96.667% | 0 / 0 px | Same supplied ID retained; history unchanged during occlusion |
 
-| Condition | Detection availability | Prediction error ADE | Prediction error FDE | Stability | Prediction availability |
-|---|---:|---:|---:|---:|---:|
-| Complete observation | 100.000% | 0 px | 0 px | 3.010 px | 95.653% |
-| Minor missing | 91.667% | 0 px | 0 px | 3.161 px | 91.304% |
-| Moderate missing | 78.333% | 0 px | 0 px | 3.763 px | 73.913% |
-| Severe missing | 60.000% | 0 px | 0 px | 5.644 px | 39.130% |
-
-Planned nominal dropout values were 10%, 20%, and 40%; random realization produced 8.333%, 21.667%, and 40.000% hidden observations for minor/moderate/severe due to seed and rounding. Stored detection availability is therefore the measured availability.
-
-Evidence: `result/experimental_2026-10-28/robustness/robustness_summary.json`.
+Both paths remain linear, so zero error is expected for the constant-velocity predictor when observations resume; this does not demonstrate general sensor-dropout tolerance. The separate visual dropout case returns insufficient evidence instead of a confident collision alert. Evidence: `result/experimental_2026-10-28/synthetic/evaluation.json`.
 
 ## Reproduction commands
 
 ```powershell
 .\.venv\Scripts\python.exe -m experiments.run_manual_subset_evaluation
 .\.venv\Scripts\python.exe -m experiments.run_tracking_subset_evaluation
+.\.venv\Scripts\python.exe -m experiments.run_synthetic_scenarios
 .\.venv\Scripts\python.exe -m experiments.run_baseline_pixel_evaluation
 .\.venv\Scripts\python.exe -m experiments.run_safety_experiments
 .\.venv\Scripts\python.exe -m experiments.run_pipeline_timing
@@ -311,8 +297,8 @@ Evidence: `result/experimental_2026-10-28/robustness/robustness_summary.json`.
 
 ## Remaining limitations
 
-- IDD/KITTI are unavailable; local manual-subset values are accurately scoped and not official benchmark claims.
-- Independent identity-ground-truth annotation is unavailable, so tracking MOTA/IDF1/switches are non-independent reviewed-output values.
+- IDD is unavailable and has not been evaluated. The official portal requires authorized access to the matching images, annotations, split manifest, and class mapping. No other dataset is substituted for IDD.
+- Independent identity-ground-truth annotation is unavailable, so tracking MOTA/IDF1/switches are not reported.
 - Real-pixel baseline error is a consistency result, not an independent held-out trajectory benchmark.
 - Metre-space ADE/FDE remains unavailable without calibrated coordinates.
 - LSTM training/evaluation remains blocked by missing HighD and checkpoint.

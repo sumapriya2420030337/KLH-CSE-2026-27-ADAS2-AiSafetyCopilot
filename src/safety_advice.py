@@ -41,12 +41,29 @@ def generate_dashboard_advice(
     from .xai import generate_dashboard_explanation
 
     conflicts = cast(list[dict[str, object]], assessment.get("conflicts", []))
+    hazards = cast(list[dict[str, object]], assessment.get("hazards", []))
+    recently_occluded_hazard_ids = {
+        track_id
+        for hazard in hazards
+        if hazard.get("status") == "occluded"
+        and isinstance(hazard.get("missed_frames"), int)
+        and 1 <= int(cast(int, hazard.get("missed_frames"))) <= 3
+        and isinstance(hazard.get("evidence_age_seconds"), (int, float))
+        and float(cast(float, hazard.get("evidence_age_seconds"))) <= 1.0
+        if isinstance((track_id := hazard.get("track_id")), int)
+    }
     track_ids = sorted(
         {
             track_id
             for conflict in conflicts
             for track_id in (conflict.get("track_a"), conflict.get("track_b"))
             if isinstance(track_id, int)
+        }
+        | {
+            track_id
+            for hazard in hazards
+            if hazard.get("risk_level") in {"CAUTION", "DANGER"}
+            if isinstance((track_id := hazard.get("track_id")), int)
         }
     )
     objects_by_id = {obj.get("track_id"): obj for obj in tracked_objects}
@@ -56,6 +73,11 @@ def generate_dashboard_advice(
         obj = objects_by_id.get(track_id, {})
         status = str(obj.get("status", "active")).lower()
         missed_frames = int(cast(int, obj.get("missed_frames", 0)))
+        if track_id in recently_occluded_hazard_ids:
+            uncertainties.append(
+                f"track {track_id} is recently occluded; the visual warning is limited to CAUTION"
+            )
+            continue
         if status in {"lost", "terminated"} or missed_frames >= 3:
             uncertain_track_ids.append(track_id)
             uncertainties.append(
@@ -63,16 +85,49 @@ def generate_dashboard_advice(
             )
 
     force_insufficient = bool(uncertain_track_ids)
-    if assessment.get("available") is True and not force_insufficient:
-        action = (
-            "Reduce speed and be prepared to brake if the conflict persists, "
-            "without treating this as a confirmed collision."
-        )
-        action_reason = (
-            "The risk rule is triggered by predicted image-space trajectory proximity; "
-            "the recommendation is precautionary and not a vehicle-control command."
-        )
-        advice_status = "image_space_proxy"
+    risk_level = assessment.get("risk_level")
+    assessment_supported = assessment.get("available") is True and risk_level in {
+        "SAFE",
+        "CAUTION",
+        "DANGER",
+    }
+    if assessment_supported and not force_insufficient:
+        if risk_level == "DANGER":
+            action = (
+                "Reduce speed and prepare to brake if safe; treat this as a visual "
+                "hazard warning, not a confirmed collision."
+            )
+        elif risk_level == "CAUTION":
+            action = (
+                "Continue monitoring the possible corridor conflict and reduce speed "
+                "if the hazard persists."
+            )
+        else:
+            action = (
+                "No visual corridor conflict was observed; continue monitoring and "
+                "maintain a safe following distance."
+            )
+        if hazards:
+            action_reason = (
+                f"The image-space ego-corridor proxy classified this observation as "
+                f"{risk_level} from the tracked-object position, corridor overlap, "
+                "image extent, and available motion cues."
+            )
+            advice_status = (
+                "visual_hazard_warning"
+                if risk_level in {"CAUTION", "DANGER"}
+                else "evaluated_visual_proxy"
+            )
+        else:
+            action_reason = (
+                f"The image-space proxy classified this observation as {risk_level}; "
+                "this is not a calibrated physical risk estimate."
+            )
+            advice_status = (
+                "image_space_proxy"
+                if assessment.get("mode") == "image_space_prediction_proxy"
+                else "evaluated_visual_proxy"
+            )
     else:
         action = (
             "Do not issue a confident collision warning; continue monitoring "
@@ -109,7 +164,8 @@ def generate_dashboard_advice(
         {
             "status": advice_status,
             "track_ids": track_ids,
-            "evidence": conflicts,
+            "evidence": conflicts if conflicts else hazards,
+            "hazards": hazards,
             "missing_evidence": result["unavailable_evidence"],
         }
     )
