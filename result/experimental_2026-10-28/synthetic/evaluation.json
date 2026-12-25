@@ -1,0 +1,555 @@
+{
+  "dataset": "synthetic_controlled_scenarios",
+  "provenance": "Generated analytically by this script; not a real dataset.",
+  "custom_model_training": false,
+  "trajectory_prediction": {
+    "source": "synthetic_physics_based",
+    "method": "constant_velocity",
+    "history_points": 5,
+    "horizon_seconds": 3.0,
+    "simulation": {
+      "frames": 90,
+      "fps": 6.0,
+      "standard_path_initial_center_px": [
+        450.0,
+        300.0
+      ],
+      "constant_velocity_px_per_second": [
+        0.0,
+        30.0
+      ],
+      "sudden_braking": {
+        "initial_center_px": [
+          800.0,
+          300.0
+        ],
+        "initial_speed_px_per_second": 60.0,
+        "braking_start_seconds": 6.0,
+        "deceleration_px_per_second_squared": 30.0,
+        "stop_after_seconds": 2.0
+      },
+      "cut_in": {
+        "initial_center_px": [
+          450.0,
+          300.0
+        ],
+        "initial_x_px": 450.0,
+        "lateral_shift_px": 300.0,
+        "start_seconds": 5.0,
+        "duration_seconds": 2.0
+      },
+      "sensor_dropout_frames": [
+        24,
+        25,
+        26,
+        27,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59
+      ],
+      "temporary_occlusion_frames": [
+        36,
+        37,
+        38
+      ]
+    },
+    "scenarios": [
+      {
+        "scenario": "constant_velocity",
+        "source": "synthetic_physics_based",
+        "coordinate_units": "image pixels",
+        "fps": 6.0,
+        "frames": 90,
+        "missing_detection_frames": [],
+        "detection_availability_pct": 100.0,
+        "occluded_observations": 0,
+        "prediction_method": "constant_velocity",
+        "prediction_horizon_seconds": 3.0,
+        "prediction_windows": 68,
+        "mADE_px": 0.0,
+        "mFDE_px": 0.0,
+        "track_id_persisted_after_gaps": true,
+        "occluded_frame_history_unchanged": true,
+        "limitations": [
+          "Synthetic paths are analytically generated and do not represent real-road performance.",
+          "The same synthetic source track ID is supplied across observations; this does not evaluate ByteTrack ID assignment or re-identification.",
+          "Metrics are in image pixels; no physical scale or camera calibration is used."
+        ]
+      },
+      {
+        "scenario": "sudden_braking",
+        "source": "synthetic_physics_based",
+        "coordinate_units": "image pixels",
+        "fps": 6.0,
+        "frames": 90,
+        "missing_detection_frames": [],
+        "detection_availability_pct": 100.0,
+        "occluded_observations": 0,
+        "prediction_method": "constant_velocity",
+        "prediction_horizon_seconds": 3.0,
+        "prediction_windows": 68,
+        "mADE_px": 9.313723096660535,
+        "mFDE_px": 25.147056429993867,
+        "track_id_persisted_after_gaps": true,
+        "occluded_frame_history_unchanged": true,
+        "limitations": [
+          "Synthetic paths are analytically generated and do not represent real-road performance.",
+          "The same synthetic source track ID is supplied across observations; this does not evaluate ByteTrack ID assignment or re-identification.",
+          "Metrics are in image pixels; no physical scale or camera calibration is used."
+        ]
+      },
+      {
+        "scenario": "sensor_dropout",
+        "source": "synthetic_physics_based",
+        "coordinate_units": "image pixels",
+        "fps": 6.0,
+        "frames": 90,
+        "missing_detection_frames": [
+          24,
+          25,
+          26,
+          27,
+          54,
+          55,
+          56,
+          57,
+          58,
+          59
+        ],
+        "detection_availability_pct": 88.88888888888889,
+        "occluded_observations": 10,
+        "prediction_method": "constant_velocity",
+        "prediction_horizon_seconds": 3.0,
+        "prediction_windows": 58,
+        "mADE_px": 0.0,
+        "mFDE_px": 0.0,
+        "track_id_persisted_after_gaps": true,
+        "occluded_frame_history_unchanged": true,
+        "limitations": [
+          "Synthetic paths are analytically generated and do not represent real-road performance.",
+          "The same synthetic source track ID is supplied across observations; this does not evaluate ByteTrack ID assignment or re-identification.",
+          "Metrics are in image pixels; no physical scale or camera calibration is used."
+        ]
+      },
+      {
+        "scenario": "temporary_occlusion",
+        "source": "synthetic_physics_based",
+        "coordinate_units": "image pixels",
+        "fps": 6.0,
+        "frames": 90,
+        "missing_detection_frames": [
+          36,
+          37,
+          38
+        ],
+        "detection_availability_pct": 96.66666666666667,
+        "occluded_observations": 3,
+        "prediction_method": "constant_velocity",
+        "prediction_horizon_seconds": 3.0,
+        "prediction_windows": 65,
+        "mADE_px": 0.0,
+        "mFDE_px": 0.0,
+        "track_id_persisted_after_gaps": true,
+        "occluded_frame_history_unchanged": true,
+        "limitations": [
+          "Synthetic paths are analytically generated and do not represent real-road performance.",
+          "The same synthetic source track ID is supplied across observations; this does not evaluate ByteTrack ID assignment or re-identification.",
+          "Metrics are in image pixels; no physical scale or camera calibration is used."
+        ]
+      },
+      {
+        "scenario": "cut_in",
+        "source": "synthetic_physics_based",
+        "coordinate_units": "image pixels",
+        "fps": 6.0,
+        "frames": 90,
+        "missing_detection_frames": [],
+        "detection_availability_pct": 100.0,
+        "occluded_observations": 0,
+        "prediction_method": "constant_velocity",
+        "prediction_horizon_seconds": 3.0,
+        "prediction_windows": 68,
+        "mADE_px": 44.28104575163399,
+        "mFDE_px": 110.29411764705883,
+        "track_id_persisted_after_gaps": true,
+        "occluded_frame_history_unchanged": true,
+        "limitations": [
+          "Synthetic paths are analytically generated and do not represent real-road performance.",
+          "The same synthetic source track ID is supplied across observations; this does not evaluate ByteTrack ID assignment or re-identification.",
+          "Metrics are in image pixels; no physical scale or camera calibration is used."
+        ]
+      }
+    ],
+    "units": "pixels for all predicted and target positions"
+  },
+  "collision_risk": {
+    "source": "synthetic_physics_based",
+    "coordinate_units": {
+      "distance": "metres",
+      "speed": "metres/second"
+    },
+    "scenario_count": 6,
+    "expected_labels": "Predeclared synthetic scenario outcomes; not human-labelled road data.",
+    "scenario_consistency": 1.0,
+    "confusion_matrix": {
+      "SAFE": {
+        "SAFE": 1,
+        "CAUTION": 0,
+        "DANGER": 0
+      },
+      "CAUTION": {
+        "SAFE": 0,
+        "CAUTION": 1,
+        "DANGER": 0
+      },
+      "DANGER": {
+        "SAFE": 0,
+        "CAUTION": 0,
+        "DANGER": 4
+      }
+    },
+    "mean_assessment_latency_ms": 0.03431666666666667,
+    "scenarios": [
+      {
+        "id": "safe_following",
+        "description": "Steady following with a large gap",
+        "initial_distance_m": 50.0,
+        "ego_speed_mps": 20.0,
+        "target_speed_mps": 19.5,
+        "simulation_time_s": 0.0,
+        "target_deceleration_mps2": 0.0,
+        "braking": false,
+        "trajectory_conflict": false,
+        "expected": "SAFE",
+        "distance_m": 50.0,
+        "closing_speed_mps": 0.5,
+        "ttc_s": 100.0,
+        "predicted": "SAFE",
+        "factors": [
+          "stable distance"
+        ],
+        "explanation": {
+          "risk_level": "SAFE",
+          "reason_codes": [],
+          "evidence": [],
+          "explanation": "The available measurements indicate stable separation.",
+          "recommended_action": "Continue monitoring the vehicle ahead.",
+          "uncertainty": [],
+          "generation_method": "deterministic_fallback"
+        }
+      },
+      {
+        "id": "moderate_approach",
+        "description": "Approaching vehicle with moderate closing speed",
+        "initial_distance_m": 21.0,
+        "ego_speed_mps": 20.0,
+        "target_speed_mps": 17.0,
+        "simulation_time_s": 1.0,
+        "target_deceleration_mps2": 0.0,
+        "braking": false,
+        "trajectory_conflict": false,
+        "expected": "CAUTION",
+        "distance_m": 18.0,
+        "closing_speed_mps": 3.0,
+        "ttc_s": 6.0,
+        "predicted": "CAUTION",
+        "factors": [
+          "closing speed"
+        ],
+        "explanation": {
+          "risk_level": "CAUTION",
+          "reason_codes": [
+            "CLOSING_SPEED"
+          ],
+          "evidence": [
+            {
+              "code": "CLOSING_SPEED",
+              "description": "Closing speed exceeds caution threshold",
+              "value": 3.0,
+              "unit": "m/s",
+              "threshold": "closing_speed >= 2.0 m/s"
+            }
+          ],
+          "explanation": "The vehicle is closing or following at a distance that warrants monitoring.",
+          "recommended_action": "Increase following distance when safe and monitor the vehicle ahead.",
+          "uncertainty": [],
+          "generation_method": "deterministic_fallback"
+        }
+      },
+      {
+        "id": "vehicle_cut_in",
+        "description": "Vehicle enters the simulated ego path",
+        "initial_distance_m": 20.0,
+        "ego_speed_mps": 20.0,
+        "target_speed_mps": 16.0,
+        "simulation_time_s": 1.0,
+        "target_deceleration_mps2": 0.0,
+        "braking": false,
+        "trajectory_conflict": true,
+        "expected": "DANGER",
+        "distance_m": 16.0,
+        "closing_speed_mps": 4.0,
+        "ttc_s": 4.0,
+        "predicted": "DANGER",
+        "factors": [
+          "trajectory conflict",
+          "closing speed",
+          "elevated TTC"
+        ],
+        "explanation": {
+          "risk_level": "DANGER",
+          "reason_codes": [
+            "TRAJECTORY_CONFLICT",
+            "CLOSING_SPEED",
+            "TTC_CAUTION"
+          ],
+          "evidence": [
+            {
+              "code": "TRAJECTORY_CONFLICT",
+              "description": "Predicted path conflict",
+              "value": 1.0,
+              "unit": "boolean",
+              "threshold": "lane_conflict == true"
+            },
+            {
+              "code": "CLOSING_SPEED",
+              "description": "Closing speed exceeds caution threshold",
+              "value": 4.0,
+              "unit": "m/s",
+              "threshold": "closing_speed >= 2.0 m/s"
+            },
+            {
+              "code": "TTC_CAUTION",
+              "description": "TTC is at or below caution threshold",
+              "value": 4.0,
+              "unit": "s",
+              "threshold": "ttc <= 4.0 s"
+            }
+          ],
+          "explanation": "A potential collision risk is indicated by the supplied measurements.",
+          "recommended_action": "Reduce speed and prepare to brake as appropriate.",
+          "uncertainty": [],
+          "generation_method": "deterministic_fallback"
+        }
+      },
+      {
+        "id": "sudden_braking",
+        "description": "Lead vehicle decelerates sharply at short range",
+        "initial_distance_m": 12.0,
+        "ego_speed_mps": 20.0,
+        "target_speed_mps": 20.0,
+        "simulation_time_s": 1.0,
+        "target_deceleration_mps2": 10.0,
+        "braking": true,
+        "trajectory_conflict": false,
+        "expected": "DANGER",
+        "distance_m": 7.0,
+        "closing_speed_mps": 10.0,
+        "ttc_s": 0.7,
+        "predicted": "DANGER",
+        "factors": [
+          "closing speed",
+          "own vehicle braking detected",
+          "dangerous TTC"
+        ],
+        "explanation": {
+          "risk_level": "DANGER",
+          "reason_codes": [
+            "CLOSING_SPEED",
+            "BRAKING_DETECTED",
+            "TTC_DANGER"
+          ],
+          "evidence": [
+            {
+              "code": "CLOSING_SPEED",
+              "description": "Closing speed exceeds caution threshold",
+              "value": 10.0,
+              "unit": "m/s",
+              "threshold": "closing_speed >= 2.0 m/s"
+            },
+            {
+              "code": "BRAKING_DETECTED",
+              "description": "Braking/deceleration indicator is active",
+              "value": 1.0,
+              "unit": "boolean",
+              "threshold": "braking == true"
+            },
+            {
+              "code": "TTC_DANGER",
+              "description": "TTC is at or below danger threshold",
+              "value": 0.7,
+              "unit": "s",
+              "threshold": "ttc <= 2.0 s"
+            }
+          ],
+          "explanation": "A potential collision risk is indicated by the supplied measurements.",
+          "recommended_action": "Reduce speed and prepare to brake as appropriate.",
+          "uncertainty": [],
+          "generation_method": "deterministic_fallback"
+        }
+      },
+      {
+        "id": "hard_braking",
+        "description": "Short gap with ego braking evidence",
+        "initial_distance_m": 7.0,
+        "ego_speed_mps": 20.0,
+        "target_speed_mps": 15.0,
+        "simulation_time_s": 0.0,
+        "target_deceleration_mps2": 0.0,
+        "braking": true,
+        "trajectory_conflict": false,
+        "expected": "DANGER",
+        "distance_m": 7.0,
+        "closing_speed_mps": 5.0,
+        "ttc_s": 1.4,
+        "predicted": "DANGER",
+        "factors": [
+          "closing speed",
+          "own vehicle braking detected",
+          "dangerous TTC"
+        ],
+        "explanation": {
+          "risk_level": "DANGER",
+          "reason_codes": [
+            "CLOSING_SPEED",
+            "BRAKING_DETECTED",
+            "TTC_DANGER"
+          ],
+          "evidence": [
+            {
+              "code": "CLOSING_SPEED",
+              "description": "Closing speed exceeds caution threshold",
+              "value": 5.0,
+              "unit": "m/s",
+              "threshold": "closing_speed >= 2.0 m/s"
+            },
+            {
+              "code": "BRAKING_DETECTED",
+              "description": "Braking/deceleration indicator is active",
+              "value": 1.0,
+              "unit": "boolean",
+              "threshold": "braking == true"
+            },
+            {
+              "code": "TTC_DANGER",
+              "description": "TTC is at or below danger threshold",
+              "value": 1.4,
+              "unit": "s",
+              "threshold": "ttc <= 2.0 s"
+            }
+          ],
+          "explanation": "A potential collision risk is indicated by the supplied measurements.",
+          "recommended_action": "Reduce speed and prepare to brake as appropriate.",
+          "uncertainty": [],
+          "generation_method": "deterministic_fallback"
+        }
+      },
+      {
+        "id": "pedestrian_crossing",
+        "description": "Pedestrian crosses the simulated vehicle path",
+        "initial_distance_m": 8.0,
+        "ego_speed_mps": 20.0,
+        "target_speed_mps": 18.0,
+        "simulation_time_s": 0.0,
+        "target_deceleration_mps2": 0.0,
+        "braking": false,
+        "trajectory_conflict": true,
+        "expected": "DANGER",
+        "distance_m": 8.0,
+        "closing_speed_mps": 2.0,
+        "ttc_s": 4.0,
+        "predicted": "DANGER",
+        "factors": [
+          "trajectory conflict",
+          "closing speed",
+          "elevated TTC"
+        ],
+        "explanation": {
+          "risk_level": "DANGER",
+          "reason_codes": [
+            "TRAJECTORY_CONFLICT",
+            "CLOSING_SPEED",
+            "TTC_CAUTION"
+          ],
+          "evidence": [
+            {
+              "code": "TRAJECTORY_CONFLICT",
+              "description": "Predicted path conflict",
+              "value": 1.0,
+              "unit": "boolean",
+              "threshold": "lane_conflict == true"
+            },
+            {
+              "code": "CLOSING_SPEED",
+              "description": "Closing speed exceeds caution threshold",
+              "value": 2.0,
+              "unit": "m/s",
+              "threshold": "closing_speed >= 2.0 m/s"
+            },
+            {
+              "code": "TTC_CAUTION",
+              "description": "TTC is at or below caution threshold",
+              "value": 4.0,
+              "unit": "s",
+              "threshold": "ttc <= 4.0 s"
+            }
+          ],
+          "explanation": "A potential collision risk is indicated by the supplied measurements.",
+          "recommended_action": "Reduce speed and prepare to brake as appropriate.",
+          "uncertainty": [],
+          "generation_method": "deterministic_fallback"
+        }
+      }
+    ],
+    "limitations": [
+      "These cases validate deterministic rule consistency only.",
+      "The supplied metric values are synthetic simulation state, not measured video distances.",
+      "No real-world risk accuracy or false-alarm rate is inferred."
+    ]
+  },
+  "explainable_visual_alerts": {
+    "source": "synthetic_physics_based",
+    "coordinate_units": "image pixels; relative time in seconds",
+    "trajectory_conflict": {
+      "risk_level": "DANGER",
+      "track_ids": [
+        10,
+        20
+      ],
+      "recommendation": "Reduce speed and prepare to brake if safe; treat this as a visual hazard warning, not a confirmed collision.",
+      "explanation": "At source frame 12 (1.000 seconds), predictions for car (ID: 10), car (ID: 20) indicate a possible path conflict: their predicted image-space centres come within 5.00 pixels at future relative timestamp 2.000 seconds. This supports the DANGER image-space proxy status and the recommendation: Reduce speed and prepare to brake if safe; treat this as a visual hazard warning, not a confirmed collision. This is not a confirmed physical collision; the available video does not establish ego-vehicle path, real-world distance, relative speed, or physical time-to-collision.",
+      "evidence_ids_match": true
+    },
+    "temporary_occlusion": {
+      "risk_level": "CAUTION",
+      "status": "visual_hazard_warning",
+      "track_ids": [
+        30
+      ],
+      "recommendation": "Continue monitoring the possible corridor conflict and reduce speed if the hazard persists.",
+      "uncertainty": [
+        "Image-space motion cannot reliably distinguish oncoming traffic from ego-camera motion.",
+        "Physical distance, relative speed, collision probability, and TTC are unavailable without calibration.",
+        "The corridor is a camera-centered image-space proxy, not detected lane boundaries or a validated ego path.",
+        "Track 30 is occluded; its last observed box was retained for a precautionary warning.",
+        "track 30 is recently occluded; the visual warning is limited to CAUTION",
+        "track 30 has 2 missed detection frame(s)",
+        "track 30 status is occluded"
+      ],
+      "evidence_age_seconds": 0.19999999999999996
+    },
+    "sensor_dropout": {
+      "risk_level": "INSUFFICIENT EVIDENCE",
+      "assessment_status": "unavailable",
+      "recommendation": "Do not issue a confident collision warning; continue monitoring and preserve a safe following gap when appropriate.",
+      "does_not_invent_collision_warning": true
+    }
+  },
+  "idd": {
+    "status": "not_evaluated",
+    "reason": "IDD images and annotations are not included or locally available."
+  }
+}

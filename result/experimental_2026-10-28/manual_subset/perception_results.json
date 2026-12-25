@@ -1,0 +1,170 @@
+{
+  "dataset": "local_dashcam_test_subset",
+  "source_video": "data\\videos\\driving.mp4",
+  "pretrained_weights": "yolo11n.pt",
+  "pretrained_dataset": "COCO (associated with the existing YOLO11n weights)",
+  "custom_training_or_finetuning": false,
+  "evaluation_type": "real_video_inference_on_retained_subset",
+  "inference_method": "Ultralytics YOLO per-frame detection; no tracking",
+  "detector_configuration": {
+    "confidence_threshold": 0.25,
+    "nms_iou_threshold": 0.45,
+    "input_image_size": 416,
+    "device": "cpu",
+    "class_filter": [
+      "person",
+      "bicycle",
+      "car",
+      "motorcycle",
+      "bus",
+      "truck",
+      "traffic light",
+      "stop sign"
+    ]
+  },
+  "split": "fixed source frames 0, 50, ..., 495; no training split",
+  "sample_count": 11,
+  "retained_target_annotation_count": 2,
+  "annotation_file": "result\\experimental_2026-10-28\\manual_subset\\tracking_annotations.json",
+  "annotation_lineage": {
+    "target_annotations": 2,
+    "exact_matches_to_evaluated_tracking_output": 2,
+    "tracking_frames_missing": [],
+    "labels_independent_of_evaluated_output": false,
+    "status": "blocked_output_derived_labels"
+  },
+  "accuracy_metrics": null,
+  "accuracy_metrics_status": "NOT REPORTED: the retained target boxes and track IDs exactly match the model tracking output under evaluation, so they are not independent ground truth for precision, recall, AP, or tracking metrics.",
+  "measured_inference": {
+    "mean_latency_ms_per_frame": 228.69819090489975,
+    "mean_fps": 4.372575034560868,
+    "median_latency_ms_per_frame": 34.01309999753721,
+    "first_call_latency_ms": 2187.9434999718796,
+    "mean_latency_after_first_call_ms": 32.773659998201765,
+    "steady_state_fps_after_first_call": 30.512307751251104,
+    "timed_samples": 11,
+    "scope": "YOLO inference only; includes no video decode or output writing. Mean includes the first-call warm-up cost; steady-state mean excludes it."
+  },
+  "frames": [
+    {
+      "frame_id": 0,
+      "retained_target_annotations": 1,
+      "detector_records": 5,
+      "detections_by_class": {
+        "car": 3,
+        "truck": 2
+      },
+      "inference_ms": 2187.9434999718796
+    },
+    {
+      "frame_id": 50,
+      "retained_target_annotations": 0,
+      "detector_records": 2,
+      "detections_by_class": {
+        "bus": 1,
+        "person": 1
+      },
+      "inference_ms": 32.03209998901002
+    },
+    {
+      "frame_id": 100,
+      "retained_target_annotations": 0,
+      "detector_records": 6,
+      "detections_by_class": {
+        "car": 1,
+        "person": 1,
+        "truck": 4
+      },
+      "inference_ms": 35.296899994136766
+    },
+    {
+      "frame_id": 150,
+      "retained_target_annotations": 0,
+      "detector_records": 6,
+      "detections_by_class": {
+        "bus": 1,
+        "car": 1,
+        "motorcycle": 1,
+        "person": 2,
+        "truck": 1
+      },
+      "inference_ms": 35.09510000003502
+    },
+    {
+      "frame_id": 200,
+      "retained_target_annotations": 1,
+      "detector_records": 3,
+      "detections_by_class": {
+        "car": 2,
+        "truck": 1
+      },
+      "inference_ms": 26.322499994421378
+    },
+    {
+      "frame_id": 250,
+      "retained_target_annotations": 0,
+      "detector_records": 5,
+      "detections_by_class": {
+        "motorcycle": 1,
+        "person": 2,
+        "truck": 2
+      },
+      "inference_ms": 33.6578999995254
+    },
+    {
+      "frame_id": 300,
+      "retained_target_annotations": 0,
+      "detector_records": 5,
+      "detections_by_class": {
+        "car": 1,
+        "motorcycle": 1,
+        "person": 2,
+        "truck": 1
+      },
+      "inference_ms": 38.7365999922622
+    },
+    {
+      "frame_id": 350,
+      "retained_target_annotations": 0,
+      "detector_records": 1,
+      "detections_by_class": {
+        "truck": 1
+      },
+      "inference_ms": 35.224499995820224
+    },
+    {
+      "frame_id": 400,
+      "retained_target_annotations": 0,
+      "detector_records": 1,
+      "detections_by_class": {
+        "truck": 1
+      },
+      "inference_ms": 27.246400015428662
+    },
+    {
+      "frame_id": 450,
+      "retained_target_annotations": 0,
+      "detector_records": 1,
+      "detections_by_class": {
+        "truck": 1
+      },
+      "inference_ms": 30.111500003840774
+    },
+    {
+      "frame_id": 495,
+      "retained_target_annotations": 0,
+      "detector_records": 1,
+      "detections_by_class": {
+        "truck": 1
+      },
+      "inference_ms": 34.01309999753721
+    }
+  ],
+  "limitations": [
+    "Only 11 sampled frames were evaluated; this is a very small local subset.",
+    "The 2 retained target boxes are output-derived and cannot serve as independent ground truth.",
+    "Empty retained annotation frames are not treated as verified negative frames.",
+    "No mAP, precision, recall, or tracking accuracy is reported.",
+    "This is pretrained inference, not custom training or fine-tuning."
+  ]
+}

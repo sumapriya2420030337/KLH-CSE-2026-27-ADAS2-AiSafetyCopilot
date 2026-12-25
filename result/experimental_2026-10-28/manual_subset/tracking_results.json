@@ -1,0 +1,29 @@
+{
+  "dataset": "local_dashcam_test_subset",
+  "source_video": "data/videos/driving.mp4",
+  "evaluation_type": "real_video_tracker_output_audit",
+  "split": "fixed 11-frame evaluation subset; no training split",
+  "sample_count": 11,
+  "tracker_output_frames_present": 11,
+  "tracker_output_frames_missing": [],
+  "pretrained_weights_dataset": "COCO (YOLO11n pretrained weights)",
+  "custom_training_or_finetuning": false,
+  "tracker_output_summary": {
+    "frames": 11,
+    "active_object_records": 13,
+    "active_car_records": 2,
+    "unique_active_car_tracker_ids": [
+      1,
+      14
+    ]
+  },
+  "annotation_file": "result\\experimental_2026-10-28\\manual_subset\\tracking_annotations.json",
+  "annotation_provenance": "The two retained car boxes and IDs were copied from driving_tracking.json, the same tracker output under examination. The annotations are not independent tracking ground truth.",
+  "tracking_accuracy_metrics": null,
+  "tracking_accuracy_metrics_status": "NOT REPORTED: independent identity and localization ground truth is unavailable; MOTA, IDF1, identity switches, precision, and recall cannot be validly calculated from these output-derived annotations.",
+  "limitations": [
+    "Only 11 sampled frames and two retained target annotations exist.",
+    "The annotation file is not independent of the evaluated tracker output.",
+    "Counts describe tracker output only; they are not accuracy measurements."
+  ]
+}

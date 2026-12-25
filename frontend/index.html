@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ADAS Safety Copilot</title><link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header>
+  <div class="brand-mark">AC</div>
+  <div class="brand-copy"><h1>ADAS Safety Copilot</h1><p>Perception &amp; trajectory intelligence</p></div>
+  <div id="apiStatus" class="status"><span></span>Connecting</div>
+</header>
+<main>
+  <section class="upload-grid" aria-label="Video analysis controls">
+    <article class="card source-card">
+      <h3>Source footage</h3>
+      <label class="dropzone" id="dropzone"><input id="videoInput" type="file" accept="video/mp4,video/x-msvideo,video/quicktime,.mkv">
+        <div class="upload-icon">↑</div><strong>Choose or drop dashcam footage</strong><span>MP4, AVI, MOV, MKV</span>
+      </label>
+      <video id="preview" controls hidden></video><div id="fileMeta" class="file-meta">No video selected</div>
+      <button id="analyzeBtn" disabled>Analyze Video <span>→</span></button>
+    </article>
+    <article class="card progress-card"><div class="card-title"><h3>Analysis run</h3><span id="jobBadge" class="badge idle">Idle</span></div>
+      <div id="progressEmpty" class="empty-state"><div class="radar">◎</div><p>Waiting for footage</p><small>Progress appears while analysis runs.</small></div>
+      <div id="progressActive" hidden><div class="progress-track"><div id="progressBar"></div></div><div class="progress-copy"><strong id="progressPercent">0%</strong><span id="progressStage">Queued</span></div>
+        <dl><div><dt>Frames processed</dt><dd id="processedFrames">0</dd></div><div><dt>Video timestamp</dt><dd id="videoTimestamp">0.00 s</dd></div><div><dt>Processed source frame</dt><dd id="sourceFrame">0</dd></div></dl>
+      </div>
+      <div id="errorBox" class="error-box" hidden></div>
+    </article>
+  </section>
+  <section id="results" class="results" hidden>
+    <div class="section-heading"><div><p class="eyebrow">ANALYSIS OUTPUT</p><h2>Safety analysis</h2></div><div class="actions"><button id="downloadJson" class="secondary">Download JSON</button></div></div>
+    <div class="dashboard-grid">
+      <section class="video-column" aria-label="Annotated video and timestamp explorer">
+        <article class="card video-card">
+          <div class="card-title"><h3>Annotated footage</h3><span class="video-note">YOLO11n detections · ByteTrack IDs · predicted paths</span></div>
+          <div class="video-stage"><video id="outputVideo" controls playsinline></video><canvas id="trajectoryCanvas" aria-label="Predicted trajectory overlay"></canvas></div>
+          <div id="playbackMapping" class="playback-mapping">Waiting for annotated video metadata.</div>
+          <div class="stat-grid" aria-label="Analysis counters">
+            <article class="stat"><span>DETECTIONS</span><strong id="detectionCount">—</strong></article>
+            <article class="stat"><span>TRACKS</span><strong id="trackCount">—</strong></article>
+            <article class="stat"><span>PREDICTIONS</span><strong id="predictionCount">—</strong></article>
+            <article class="stat"><span>SOURCE FPS</span><strong id="videoFps">—</strong></article>
+          </div>
+        </article>
+        <article class="card timeline-card">
+          <div class="card-title"><h3>Timestamp explorer</h3><output id="timelineTime">0.00 s</output></div>
+          <div class="timeline-control"><input id="timeline" type="range" min="0" value="0" aria-label="Seek annotated video timeline"></div>
+          <div id="frameSummary" class="frame-summary">No frame selected.</div>
+        </article>
+      </section>
+      <aside class="safety-column" aria-label="Selected frame safety insights">
+        <article class="card advice-card"><h3>Safety assessment</h3><div id="safetyAssessment"><div class="xai-api-missing" role="status"><h4>NO ASSESSMENT SELECTED</h4><p>Analyze a video to view frame-aligned safety evidence.</p></div></div></article>
+        <details class="card objective-card"><summary>Research objective status</summary><div id="objectiveStatus"></div></details>
+      </aside>
+    </div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body></html>
